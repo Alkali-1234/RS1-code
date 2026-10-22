@@ -7,6 +7,7 @@ export const PYTHON = process.env.FPS_PYTHON ?? path.join(/*turbopackIgnore: tru
 export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.FPS_DATA ?? path.join(FPS_ROOT, "web-data"))
 export const TASKS_DIR = path.join(DATA_DIR, "tasks")
 export const UPLOADS_DIR = path.join(DATA_DIR, "uploads")
+export const RECORDINGS_DIR = path.join(DATA_DIR, "recordings")
 export const MAX_CONCURRENT = Math.max(1, Number(process.env.MAX_CONCURRENT ?? 2) || 2)
 
 /** Folders (relative to FPS_ROOT, separated by ":") scanned for waveform and StationXML files. */

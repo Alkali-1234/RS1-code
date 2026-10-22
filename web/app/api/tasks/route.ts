@@ -9,7 +9,7 @@ export const GET = handle(async () => json((await listTasks()).map(withLive)))
 
 const Body = z.object({
   name: z.string().trim().min(1).max(200),
-  script: z.enum(["rstar", "umax"]),
+  script: z.enum(["rstar", "umax", "record"]),
   params: z.record(z.string(), z.string()).optional(),
 })
 

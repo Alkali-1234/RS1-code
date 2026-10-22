@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ActivityIcon, PlusIcon } from "lucide-react"
+import { ActivityIcon, CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -11,11 +11,19 @@ import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { useTasks } from "@/components/tasks-provider"
 import { useNewTask } from "@/components/new-task-dialog"
-import { SCRIPTS, displayPath } from "@/lib/params"
+import { TASK_TYPES, displayPath } from "@/lib/params"
 import { fmt, relTime } from "@/lib/format"
 import type { Task } from "@/lib/types"
 
+const waveName = (id: string) => (id === "elcentro" ? "El Centro NS" : displayPath(id).split("/").pop())
+
 function resultSummary(t: Task) {
+  if (t.script === "record")
+    return t.params.recording ? (
+      <span className="truncate">vs {waveName(t.params.source)}</span>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    )
   const r = [...t.runs].reverse().find((x) => x.status === "done")
   const s = r?.summary
   if (!s) return <span className="text-muted-foreground">—</span>
@@ -65,7 +73,8 @@ export default function Home() {
               <EmptyTitle>No tasks yet</EmptyTitle>
               <EmptyDescription>
                 Create a task to run <code className="font-mono">rstar_builder.py</code> or{" "}
-                <code className="font-mono">umax_table_builder.py</code> with your own arguments.
+                <code className="font-mono">umax_table_builder.py</code> with your own arguments, or to record a
+                waveform with this device&apos;s accelerometer.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -81,7 +90,7 @@ export default function Home() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Task</TableHead>
-                  <TableHead className="hidden sm:table-cell">Script</TableHead>
+                  <TableHead className="hidden sm:table-cell">Type</TableHead>
                   <TableHead className="hidden lg:table-cell">Waveform</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Latest result</TableHead>
@@ -99,14 +108,34 @@ export default function Home() {
                         </Link>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">
-                        <Badge variant="outline">{SCRIPTS[t.script].title}</Badge>
+                        <Badge variant="outline">{TASK_TYPES[t.script].title}</Badge>
                       </TableCell>
                       <TableCell className="hidden max-w-56 truncate text-muted-foreground lg:table-cell">
-                        {t.params.source === "elcentro" ? "El Centro NS" : displayPath(t.params.source).split("/").pop()}
-                        {t.params.pga ? ` → ${t.params.pga} g` : ""}
+                        {t.script === "record" ? (
+                          t.params.recording ? waveName(t.params.recording) : "—"
+                        ) : (
+                          <>
+                            {waveName(t.params.source)}
+                            {t.params.pga ? ` → ${t.params.pga} g` : ""}
+                          </>
+                        )}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={last?.status} />
+                        {t.script === "record" ? (
+                          t.params.recording ? (
+                            <Badge variant="secondary">
+                              <CircleCheckIcon data-icon="inline-start" />
+                              Recorded
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline">
+                              <CircleDashedIcon data-icon="inline-start" />
+                              Not recorded
+                            </Badge>
+                          )
+                        ) : (
+                          <StatusBadge status={last?.status} />
+                        )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{resultSummary(t)}</TableCell>
                       <TableCell className="hidden text-right text-muted-foreground sm:table-cell">

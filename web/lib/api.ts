@@ -1,5 +1,5 @@
-import type { Library, Preview, Run, Task } from "./types"
-import type { Params, Script } from "./params"
+import type { Library, Preview, RecordingInfo, RecordingUpload, Run, Task } from "./types"
+import type { Params, TaskType } from "./params"
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public fields?: Record<string, string>) {
@@ -23,7 +23,7 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 export const api = {
   tasks: () => call<Task[]>("/api/tasks"),
   task: (id: string) => call<Task>(`/api/tasks/${id}`),
-  createTask: (name: string, script: Script, params?: Params) =>
+  createTask: (name: string, script: TaskType, params?: Params) =>
     call<Task>("/api/tasks", jsonInit("POST", { name, script, params })),
   updateTask: (id: string, patch: { name?: string; params?: Params }) =>
     call<Task>(`/api/tasks/${id}`, jsonInit("PATCH", patch)),
@@ -42,6 +42,8 @@ export const api = {
     call<{ channels: { location: string; channel: string }[] }>(
       `/api/waveforms/channels?source=${encodeURIComponent(source)}`
     ),
+  saveRecording: (rec: RecordingUpload) =>
+    call<{ info: RecordingInfo; library: Library }>("/api/recordings", jsonInit("POST", rec)),
   preview: (params: Params, signal?: AbortSignal) =>
     call<Preview>("/api/waveforms/preview", { ...jsonInit("POST", { params }), signal }),
 }

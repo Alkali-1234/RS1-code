@@ -6,7 +6,7 @@ import { FPS_ROOT, MAX_CONCURRENT, PYTHON, scriptPath } from "./paths"
 import { addRun, getTask, newId, runDir, updateRun } from "./store"
 import { emit } from "./events"
 import { resolverFor } from "./waveforms"
-import { SCRIPTS, commandLine, displayPath, toArgv, validate, type Script } from "../params"
+import { SCRIPTS, commandLine, displayPath, isScript, toArgv, validate, type Script } from "../params"
 import type { Progress, Run } from "../types"
 
 // Runs the builders exactly like examples/call_from_node.mjs: `python <script> --json ... --out <runDir>`.
@@ -41,25 +41,27 @@ export const liveProgress = (runId: string) => state.progress.get(runId)
 export async function enqueueRun(taskId: string): Promise<Run> {
   const task = await getTask(taskId)
   if (!task) throw new RunInputError("task not found")
+  const script = task.script
+  if (!isScript(script)) throw new RunInputError("recording tasks have no run")
   if (task.runs.some((r) => r.status === "running" || r.status === "queued"))
     throw new RunInputError("this task already has a run in progress")
-  const errors = validate(task.script, task.params)
+  const errors = validate(script, task.params)
   if (Object.keys(errors).length)
     throw new RunInputError("fix the highlighted fields: " + Object.keys(errors).join(", "), errors)
   const resolve = await resolverFor([task.params.source, task.params.inventory]).catch((e: Error) => {
     throw new RunInputError(e.message)
   })
-  const argv = toArgv(task.script, task.params, resolve)
+  const argv = toArgv(script, task.params, resolve)
   const run: Run = {
     id: newId(),
     status: "queued",
     params: { ...task.params },
     argv,
-    command: commandLine(task.script, toArgv(task.script, task.params, displayPath)),
+    command: commandLine(script, toArgv(script, task.params, displayPath)),
     createdAt: new Date().toISOString(),
   }
   await addRun(taskId, run)
-  state.queue.push({ taskId, runId: run.id, script: task.script, argv })
+  state.queue.push({ taskId, runId: run.id, script, argv })
   pump()
   return run
 }

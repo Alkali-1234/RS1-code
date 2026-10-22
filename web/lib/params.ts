@@ -4,6 +4,8 @@
 // umax_table_builder.py (cap_list).
 
 export type Script = "rstar" | "umax"
+/** A task either runs one of the builders, or holds a phone accelerometer recording (no Python run). */
+export type TaskType = Script | "record"
 export type Params = Record<string, string>
 export type Group = "waveform" | "physics" | "script"
 
@@ -21,6 +23,18 @@ export const SCRIPTS: Record<Script, { file: string; title: string; short: strin
     blurb: "R* for every u_cap from u_min to u_max in steps of du (one sweep, many caps).",
   },
 }
+
+export const TASK_TYPES: Record<TaskType, { file: string | null; title: string; short: string; blurb: string }> = {
+  ...SCRIPTS,
+  record: {
+    file: null,
+    title: "Recording",
+    short: "Rec",
+    blurb: "Record a waveform with this device's accelerometer, save it to the server and compare it with another record.",
+  },
+}
+
+export const isScript = (t: TaskType): t is Script => t !== "record"
 
 export const G = 9.80665
 export const RK4_STABILITY = 2.8
@@ -104,10 +118,20 @@ export const FIELDS: FieldDef[] = [
 export const fieldsFor = (script: Script) => FIELDS.filter((f) => !f.scripts || f.scripts.includes(script))
 export const fieldByKey = Object.fromEntries(FIELDS.map((f) => [f.key, f])) as Record<string, FieldDef>
 
-export function defaultParams(script: Script): Params {
+const WAVEFORM_DEFAULTS: Params = {
+  source: "elcentro", units: "g", channel: "", location: "", inventory: "", pre_filt: "",
+  pga: "", t_start: "0", duration: "",
+}
+
+/**
+ * Recording tasks: `recording` is the library id of the saved recording (one axis); the waveform keys describe the
+ * record it is compared with; cmp_* are the comparison toggles ("1"/"0") and offset [s].
+ */
+export function defaultParams(script: TaskType): Params {
+  if (script === "record")
+    return { ...WAVEFORM_DEFAULTS, recording: "", cmp_normalize: "0", cmp_align: "0", cmp_offset: "0" }
   return {
-    source: "elcentro", units: "g", channel: "", location: "", inventory: "", pre_filt: "",
-    pga: "", t_start: "0", duration: "",
+    ...WAVEFORM_DEFAULTS,
     mu_s: "0.1", mu_k: "0.1", friction: "stickslip", p: "2", r_min: "0.15", r_max: "6", n_r: script === "umax" ? "160" : "80", dt: "0.002",
     v_eps: "0.001",
     ...(script === "rstar" ? { u_cap_mm: "30" } : { u_min_mm: "25", u_max_mm: "40", du_mm: "1" }),
@@ -241,6 +265,7 @@ export function commandLine(script: Script, argv: string[]) {
 export function displayPath(id: string) {
   if (id.startsWith("repo/")) return id.slice(5)
   if (id.startsWith("upload/")) return "web-data/uploads/" + id.slice(7)
+  if (id.startsWith("recording/")) return "web-data/recordings/" + id.slice(10)
   return id
 }
 

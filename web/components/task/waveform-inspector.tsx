@@ -37,7 +37,7 @@ const config = {
 } satisfies ChartConfig
 
 /** Waveform subset of the params; the preview only re-fetches when one of these changes. */
-function waveformParams(p: Params): Params {
+export function waveformParams(p: Params): Params {
   const keys = activeWaveformKeys(p)
   return Object.fromEntries([...keys].map((k) => [k, p[k] ?? ""]))
 }

@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { SigmaIcon, TableIcon } from "lucide-react"
+import { SigmaIcon, SmartphoneIcon, TableIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -11,15 +11,20 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { useTasks } from "@/components/tasks-provider"
 import { api } from "@/lib/api"
-import { SCRIPTS, type Script } from "@/lib/params"
+import { TASK_TYPES, type TaskType } from "@/lib/params"
 import { cn } from "@/lib/utils"
 
-const ICONS: Record<Script, React.ComponentType<{ className?: string }>> = { rstar: SigmaIcon, umax: TableIcon }
+const ICONS: Record<TaskType, React.ComponentType<{ className?: string }>> = { rstar: SigmaIcon, umax: TableIcon, record: SmartphoneIcon }
+const PLACEHOLDERS: Record<TaskType, string> = {
+  rstar: "e.g. El Centro 0.349 g, u_cap 30 mm",
+  umax: "e.g. Table 25–40 mm, HVSC HN2",
+  record: "e.g. Shake table run 3, isolated deck",
+}
 
 export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter()
   const { upsert } = useTasks()
-  const [script, setScript] = React.useState<Script>("rstar")
+  const [script, setScript] = React.useState<TaskType>("rstar")
   const [name, setName] = React.useState("")
   const [busy, setBusy] = React.useState(false)
 
@@ -27,7 +32,7 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     e.preventDefault()
     setBusy(true)
     try {
-      const t = await api.createTask(name.trim() || `${SCRIPTS[script].title} ${new Date().toLocaleString()}`, script)
+      const t = await api.createTask(name.trim() || `${TASK_TYPES[script].title} ${new Date().toLocaleString()}`, script)
       upsert(t)
       onOpenChange(false)
       router.push(`/tasks/${t.id}`)
@@ -40,19 +45,20 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <form onSubmit={create} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>New task</DialogTitle>
             <DialogDescription>
-              A task is one run configuration of a script. You can edit the arguments and re-run it afterwards.
+              A task is one run configuration of a script, which you can edit and re-run afterwards, or an accelerometer
+              recording that you can compare with another record.
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel>Script</FieldLabel>
-              <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
-                {(Object.keys(SCRIPTS) as Script[]).map((s) => {
+              <FieldLabel>Type</FieldLabel>
+              <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
+                {(Object.keys(TASK_TYPES) as TaskType[]).map((s) => {
                   const Icon = ICONS[s]
                   const on = s === script
                   return (
@@ -69,10 +75,10 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                     >
                       <span className="flex items-center gap-2 font-medium">
                         <Icon className="size-4" />
-                        {SCRIPTS[s].title}
+                        {TASK_TYPES[s].title}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">{SCRIPTS[s].file}</span>
-                      <span className="text-xs text-muted-foreground">{SCRIPTS[s].blurb}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{TASK_TYPES[s].file ?? "device accelerometer"}</span>
+                      <span className="text-xs text-muted-foreground">{TASK_TYPES[s].blurb}</span>
                     </button>
                   )
                 })}
@@ -83,7 +89,7 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               <Input
                 id="task-name"
                 autoFocus
-                placeholder={script === "rstar" ? "e.g. El Centro 0.349 g, u_cap 30 mm" : "e.g. Table 25–40 mm, HVSC HN2"}
+                placeholder={PLACEHOLDERS[script]}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />

@@ -1,4 +1,4 @@
-import type { Params, Script } from "./params"
+import type { Params, TaskType } from "./params"
 
 export type RunStatus = "queued" | "running" | "done" | "failed" | "cancelled" | "interrupted"
 
@@ -24,7 +24,7 @@ export type Run = {
 export type Task = {
   id: string
   name: string
-  script: Script
+  script: TaskType
   params: Params
   createdAt: string
   updatedAt: string
@@ -138,4 +138,33 @@ export type Preview = {
   a_g: number[]
   stats: { pga_g: number; t_pga_s: number; a_pga_g: number; rms_g: number; duration_used_s: number; n_plotted: number }
   spectrum: { f: number[]; amp: number[] }
+}
+
+// ------------------------------------------------------------------ accelerometer recordings
+/** Body of POST /api/recordings: devicemotion samples as columns (t in ms, accelerations in m/s²). */
+export type RecordingUpload = {
+  name: string
+  signal: "raw" | "linear"
+  userAgent?: string
+  t: number[]
+  gx: number[]
+  gy: number[]
+  gz: number[]
+  lx?: number[]
+  ly?: number[]
+  lz?: number[]
+}
+
+export type RecordingInfo = {
+  name: string
+  created_at: string
+  signal: string
+  fs_hz: number
+  dt_s: number
+  n_raw: number
+  n: number
+  duration_s: number
+  mean_removed_g: Record<"x" | "y" | "z", number>
+  /** library ids of the per-axis CSVs */
+  files: Record<"x" | "y" | "z", string>
 }

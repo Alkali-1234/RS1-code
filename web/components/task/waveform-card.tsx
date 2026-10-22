@@ -24,6 +24,10 @@ type Props = {
   errors: Record<string, string>
   onChange: (key: string, value: string) => void
   onChangeMany: (patch: Params) => void
+  /** Show the preview chart under the fields (the recording comparison draws its own). */
+  inspector?: boolean
+  title?: string
+  description?: string
 }
 
 function groupBy(entries: LibraryEntry[]) {
@@ -34,7 +38,7 @@ function groupBy(entries: LibraryEntry[]) {
 
 const NONE = "__none__"
 
-export function WaveformCard({ params, errors, onChange, onChangeMany }: Props) {
+export function WaveformCard({ params, errors, onChange, onChangeMany, inspector = true, title, description }: Props) {
   const { library, setLibrary } = useTasks()
   const [open, setOpen] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
@@ -118,9 +122,9 @@ export function WaveformCard({ params, errors, onChange, onChangeMany }: Props) 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <WavesIcon className="size-4" />
-          Waveform
+          {title ?? "Waveform"}
         </CardTitle>
-        <CardDescription>Ground acceleration record, optional amplitude scaling and window.</CardDescription>
+        <CardDescription>{description ?? "Ground acceleration record, optional amplitude scaling and window."}</CardDescription>
         <CardAction>
           <input
             ref={fileInput}
@@ -256,7 +260,7 @@ export function WaveformCard({ params, errors, onChange, onChangeMany }: Props) 
           </div>
         </FieldGroup>
 
-        <WaveformInspector params={params} disabled={mseed && !params.channel} />
+        {inspector && <WaveformInspector params={params} disabled={mseed && !params.channel} />}
       </CardContent>
     </Card>
   )

@@ -1,7 +1,7 @@
 import "server-only"
 import fs from "node:fs/promises"
 import path from "node:path"
-import { FPS_ROOT, UPLOADS_DIR, WAVEFORM_DIRS } from "./paths"
+import { FPS_ROOT, RECORDINGS_DIR, UPLOADS_DIR, WAVEFORM_DIRS } from "./paths"
 import type { Library, LibraryEntry } from "../types"
 
 const WAVE_EXT = new Set([".csv", ".txt", ".dat", ".mseed", ".miniseed", ".ms"])
@@ -56,6 +56,10 @@ export async function listLibrary(): Promise<Library> {
   for (const abs of (await walk(UPLOADS_DIR)).sort()) {
     await add(abs, "upload/" + path.relative(UPLOADS_DIR, abs).split(path.sep).join("/"), "Uploads")
   }
+  // accelerometer recordings: one CSV per axis (the raw .json next to them is not a waveform file)
+  for (const abs of (await walk(RECORDINGS_DIR)).sort()) {
+    await add(abs, "recording/" + path.relative(RECORDINGS_DIR, abs).split(path.sep).join("/"), "Recordings")
+  }
   return { waveforms, inventories }
 }
 
@@ -76,6 +80,9 @@ export async function resolveId(id: string): Promise<string> {
   } else if (id.startsWith("upload/")) {
     abs = path.resolve(/*turbopackIgnore: true*/ UPLOADS_DIR, id.slice(7))
     roots = [UPLOADS_DIR]
+  } else if (id.startsWith("recording/")) {
+    abs = path.resolve(/*turbopackIgnore: true*/ RECORDINGS_DIR, id.slice(10))
+    roots = [RECORDINGS_DIR]
   } else throw new PathError(`unknown waveform id: ${id}`)
   let real: string
   try {

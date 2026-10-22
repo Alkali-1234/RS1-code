@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ActivityIcon, LayoutListIcon, PlusIcon } from "lucide-react"
+import { ActivityIcon, LayoutListIcon, PlusIcon, SmartphoneIcon } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { StatusDot } from "@/components/status-badge"
 import { useTasks } from "@/components/tasks-provider"
 import { useNewTask } from "@/components/new-task-dialog"
-import { SCRIPTS } from "@/lib/params"
+import { TASK_TYPES } from "@/lib/params"
 import { relTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -87,11 +87,15 @@ export function AppSidebar() {
                       isActive={pathname === `/tasks/${t.id}`}
                       render={<Link href={`/tasks/${t.id}`} onClick={close} />}
                     >
-                      <StatusDot status={last?.status} />
+                      {t.script === "record" ? (
+                        <SmartphoneIcon className={cn("size-3.5 shrink-0", !t.params.recording && "text-muted-foreground")} />
+                      ) : (
+                        <StatusDot status={last?.status} />
+                      )}
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate">{t.name}</span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {SCRIPTS[t.script].title} · {relTime(last?.createdAt ?? t.createdAt)}
+                          {TASK_TYPES[t.script].title} · {relTime(last?.createdAt ?? t.createdAt)}
                         </span>
                       </div>
                     </SidebarMenuButton>

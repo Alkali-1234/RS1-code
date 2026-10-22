@@ -87,7 +87,7 @@ The wizard prints the equivalent command line, so any interactive run can be rep
 
 ## Web GUI (`web/`)
 
-A Next.js app that runs the two builders as **tasks**. A task is one script plus its arguments. You edit the arguments in form fields, inspect the waveform, press **Run / Re-run**, and then view the output table and interactive charts or download the files. Every run is kept, so older runs stay viewable from the run picker.
+A Next.js app that runs the two builders as **tasks**. A task is one script plus its arguments (or a phone recording, see *Recording from a phone* below). You edit the arguments in form fields, inspect the waveform, press **Run / Re-run**, and then view the output table and interactive charts or download the files. Every run is kept, so older runs stay viewable from the run picker.
 
 ```bash
 cd web
@@ -102,17 +102,26 @@ Open `http://localhost:3000`. From a phone or laptop on the same network, use `h
 
 **Time steps at R\*.** The results page has a *Time steps at R\** card (for a table run, it follows the selected cap). It charts u, θ, dθ/dt, d²θ/dt² or the transmitted vs ground acceleration (a peak-preserving subset of the points), lists every step in a sortable table, and links the CSV.
 
-**Storage.** `web-data/tasks/<id>/task.json` holds the task and its run history, and each run folder holds `grid.csv` / `table.csv` / `sweep_grid.csv`, the `timeseries*.csv` files, the PDF/PNG figure, `result.json` and `log.txt`. Uploaded records go to `web-data/uploads/`. Uploads are never overwritten, so old runs stay reproducible. If the server stops mid-run, the run is killed and shows as *interrupted* after a restart.
+**Storage.** `web-data/tasks/<id>/task.json` holds the task and its run history, and each run folder holds `grid.csv` / `table.csv` / `sweep_grid.csv`, the `timeseries*.csv` files, the PDF/PNG figure, `result.json` and `log.txt`. Uploaded records go to `web-data/uploads/`, phone recordings to `web-data/recordings/`. Neither is ever overwritten, so old runs stay reproducible. If the server stops mid-run, the run is killed and shows as *interrupted* after a restart.
 
-**Waveform library.** The source picker lists built-in El Centro, every `.csv/.txt/.dat/.mseed` under `data/`, `indonesia_raw_waveforms (1)/raw/` and `severe_records/raw/`, and uploads. `.xml` files are offered as StationXML inventories. The server only accepts paths inside those folders.
+**Waveform library.** The source picker lists built-in El Centro, every `.csv/.txt/.dat/.mseed` under `data/`, `indonesia_raw_waveforms (1)/raw/` and `severe_records/raw/`, uploads, and phone recordings (group *Recordings*). `.xml` files are offered as StationXML inventories. The server only accepts paths inside those folders.
 
 | Env var | Default | Meaning |
 |---|---|---|
 | `FPS_ROOT` | parent of `web/` | where the Python scripts live |
 | `FPS_PYTHON` | `$FPS_ROOT/.venv/bin/python` | interpreter |
-| `FPS_DATA` | `$FPS_ROOT/web-data` | tasks and uploads |
+| `FPS_DATA` | `$FPS_ROOT/web-data` | tasks, uploads and recordings |
 | `FPS_WAVEFORM_DIRS` | `data:indonesia_raw_waveforms (1)/raw:severe_records/raw` | library folders, relative to `FPS_ROOT`, `:`-separated |
 | `MAX_CONCURRENT` | `2` | simulations run at the same time; the rest are queued |
+
+**Recording from a phone.** A *Recording* task (New task → Recording) captures the phone's accelerometer, saves it on the server and compares it with another record.
+
+- Browsers only deliver motion data to HTTPS pages (or `localhost`), so `http://<LAN-IP>:3000` gets no samples. On the Mac run `tailscale serve 3000` and open the `https://<mac>.<tailnet>.ts.net` address it prints on the phone (`tailscale serve reset` turns it off). The page warns when it is not served securely. iOS asks for motion permission when you press *Start recording*.
+- Lay the phone flat on the shaking surface, screen up. The axes are the browser's device frame: x across the screen, y along it, z out of it. Pick the one along the shaking direction.
+- Browsers sample at about 60 Hz (Nyquist ≈ 30 Hz). Recording stops at 10 min; the screen is kept on while it runs (where supported).
+- *Save to server* writes `web-data/recordings/<name>_<stamp>.json` (raw `devicemotion` samples and metadata) and one waveform per axis, `…_x.csv`, `…_y.csv`, `…_z.csv` (`time_s,acc_g`). The CSVs are linearly resampled onto a uniform grid at the median sample rate, converted to g, and have their mean removed (sensor bias and phone tilt). The signal is either *raw* (`accelerationIncludingGravity`, the default; with the phone flat, x and y carry no gravity) or *linear* (`acceleration`, the OS's own gravity removal, when the device reports it). The mean removed per axis is in the JSON.
+- The CSVs appear in every task's waveform picker under *Recordings* with units g, so they can drive an R\* or table run directly.
+- The *Compare* tab overlays the recording (solid) and any library record (dashed) as time history and Fourier spectrum, both loaded exactly as a builder run would load them (`waveform_tool.py preview`), with a stats table (PGA, RMS, duration, sample rate, spectral peak, PGA ratio). *Normalise to PGA* divides each record by its own PGA, *Align at PGA* puts both peaks at t = 0, and the offset shifts the comparison record by a fixed number of seconds.
 
 **Docker (VPS).** `docker compose up --build` builds one image with Node, the Python venv and the scripts, and serves on port 3000 with task data in the `fps-data` volume.
 
