@@ -1,7 +1,7 @@
 # Shake table — firmware + CLI
 
 ```
-data/elcentro_NS.csv          input record (t s, a g; dt 0.02 s)
+../eureka/data/elcentro_NS.csv input record (t s, a g; dt 0.02 s), shared with eureka/
 tools/prep_motion.py          record -> firmware/src/motion_profile.h + data/motion_1khz.csv
 firmware/                     ESP32 firmware (PlatformIO)
 cli/shake.py                  setup / jog / menu;  cli/log_run.py  run + accelerometer log

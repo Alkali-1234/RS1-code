@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the El Centro NS accelerogram into a 1 kHz shake-table trajectory.
 
-    python tools/prep_motion.py                 # defaults: data/elcentro_NS.csv, 0.6 g
+    python tools/prep_motion.py                 # defaults: ../eureka/data/elcentro_NS.csv, 0.6 g
     python tools/prep_motion.py --pga 0.6 --start-mm 393 --min-mm 105 --max-mm 560
 
 Chain (decided in the planning session, see CLAUDE.md):
@@ -129,7 +129,7 @@ def plot(path, r, t1, x_mm, v_mm, a_mm, rate, args):
 
 def parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--input", default=ROOT / "data/elcentro_NS.csv", type=pathlib.Path)
+    ap.add_argument("--input", default=ROOT.parent / "eureka/data/elcentro_NS.csv", type=pathlib.Path)
     ap.add_argument("--pga", type=float, default=0.6, help="target PGA [g]")
     ap.add_argument("--hp-hz", type=float, default=0.3)
     ap.add_argument("--hp-order", type=int, default=4)
