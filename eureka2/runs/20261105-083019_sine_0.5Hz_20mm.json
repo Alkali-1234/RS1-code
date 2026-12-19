@@ -1,0 +1,16 @@
+{
+  "command": "sine 0.5 20 10",
+  "start_reply": "OK sine f=0.500 amp_mm=20.00 cycles=10.0 n_ms=22000 adxl=0 adxl_hz=1600",
+  "end": {
+    "reason": "done",
+    "ms": "22000",
+    "pos_mm": "393.000",
+    "underruns": "0",
+    "samples": "0",
+    "overruns": "0",
+    "dropped": "0"
+  },
+  "frames": 0,
+  "bad_frames": 0,
+  "profile_crc_on_disk": "1e38665f"
+}

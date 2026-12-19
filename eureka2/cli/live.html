@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shake Table Live</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --muted: #646b75; --line: #dde1e6;
+    --grid: #eceef1; --accent: #1f6feb; --accent-soft: rgba(31, 111, 235, 0.14);
+    --cmd: #9aa3ad; --limit: #c93c37; --start: #1a7f37; --wood: #d9b27c; --wood-dark: #b88a4f;
+    --metal: #8d96a0; --metal-dark: #5e6670; --dish: #e9e3d6; --dish-edge: #a89f8c;
+    --ok: #1a7f37; --warn: #b35900; --bad: #c93c37;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --panel: #171b21; --ink: #e8ebef; --muted: #98a1ac; --line: #2a3038;
+      --grid: #20252c; --accent: #4c9bff; --accent-soft: rgba(76, 155, 255, 0.18);
+      --cmd: #5d6670; --limit: #f06a64; --start: #3fb950; --wood: #9c7a4d; --wood-dark: #7a5c35;
+      --metal: #6b747e; --metal-dark: #4a525b; --dish: #3a3630; --dish-edge: #8a826f;
+      --ok: #3fb950; --warn: #e3a03c; --bad: #f06a64;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 28px; display: grid; gap: 14px; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  #label { color: var(--muted); font-size: 15px; }
+  .spacer { flex: 1; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted);
+  }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .chip.ok i { background: var(--ok); } .chip.warn i { background: var(--warn); } .chip.bad i { background: var(--bad); }
+  .chip.live i { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  #refwarn { display: none; color: var(--warn); font-size: 13px; }
+  .stats { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat .k { color: var(--muted); font-size: 13px; }
+  .stat .v { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 30px; letter-spacing: -0.02em; }
+  .stat .v small { font-size: 0.5em; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .stat.big .v { font-size: 52px; line-height: 1.05; color: var(--accent); }
+  .card h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  canvas { display: block; width: 100%; }
+  #rail { height: 230px; }
+  #plot { height: 340px; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 0; vertical-align: middle;
+    margin-right: 6px; border-top: 3px solid var(--accent); }
+  .legend .cmd::before { border-top: 2px dashed var(--cmd); }
+  /* ---- filter panel ---- */
+  :root { --orig: #646b75; --removed: #8250df; }
+  @media (prefers-color-scheme: dark) { :root { --orig: #98a1ac; --removed: #a371f7; } }
+  .fhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .note { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; margin: 6px 0 12px; font-size: 14px; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; }
+  #hp { width: 260px; max-width: 52vw; accent-color: var(--accent); }
+  #hpnum { width: 72px; }
+  input[type=number], select, button {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .presets { display: inline-flex; gap: 6px; }
+  #fplot { height: 300px; }
+  #fdiff { height: 150px; }
+  #facc { height: 240px; }
+  .legend .acc::before { border-top-color: var(--orig); border-top-width: 3px; }
+  .card h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  .legend .orig::before { border-top-color: var(--orig); border-top-width: 2px; }
+  .legend .rem::before { border-top-color: var(--removed); border-top-width: 2px; }
+  .legend .lim::before { border-top: 2px dashed var(--limit); }
+  .legend .rec::before { border-top: 10px solid var(--grid); }
+  .fstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; margin-top: 14px; }
+  .fstats > div { border-top: 1px solid var(--line); padding-top: 8px; }
+  .fstats .k { color: var(--muted); font-size: 12.5px; }
+  .fstats .v { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 19px; }
+  .fstats .s { color: var(--muted); font-size: 12.5px; }
+  .ok-t { color: var(--ok); } .warn-t { color: var(--warn); } .bad-t { color: var(--bad); }
+  #fmsg { margin-top: 12px; font-size: 14px; min-height: 1.4em; }
+  #fmsg code { font-size: 13px; background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 760px) {
+    .fstats { grid-template-columns: 1fr 1fr; }
+    #fplot { height: 240px; } #fdiff { height: 130px; } #facc { height: 190px; }
+  }
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat.big { grid-column: 1 / -1; }
+    .stat.big .v { font-size: 40px; }
+    #rail { height: 170px; } #plot { height: 260px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Shake table</h1>
+    <span id="label">waiting for a run</span>
+    <span class="spacer"></span>
+    <span id="refwarn">Not referenced: positions are relative</span>
+    <span id="status" class="chip"><i></i><b>Idle</b></span>
+    <span id="conn" class="chip"><i></i><b>Connecting</b></span>
+  </header>
+
+  <section class="stats">
+    <div class="card stat big"><div class="k">Displacement from start</div><div class="v" id="disp">–</div></div>
+    <div class="card stat"><div class="k">Peak |displacement|</div><div class="v" id="peak">–</div></div>
+    <div class="card stat"><div class="k">Rail position (carriage centre)</div><div class="v" id="railx">–</div></div>
+    <div class="card stat"><div class="k">Time</div><div class="v" id="time">–</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Table (side view, to scale)</h2>
+    <canvas id="rail"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Displacement from the start position</h2>
+    <canvas id="plot"></canvas>
+    <div class="legend"><span id="tracelegend">executed (step counter)</span><span class="cmd" id="cmdlegend">commanded</span></div>
+  </section>
+
+  <section class="card">
+    <div class="fhead">
+      <h2>High-pass filter: original vs filtered El Centro displacement</h2>
+      <span class="note" id="fcur"></span>
+    </div>
+    <div class="controls">
+      <label>Cutoff <input type="range" id="hp" min="0" max="1000" step="1">
+        <input type="number" id="hpnum" min="0.02" max="2" step="0.01"> Hz</label>
+      <label>Order <select id="order"><option>2</option><option selected>4</option><option>6</option><option>8</option></select></label>
+      <span class="presets"><button data-hp="0.1">0.1 Hz</button><button data-hp="0.3">0.3 Hz</button><button data-hp="0.5">0.5 Hz</button></span>
+      <span class="spacer"></span>
+      <button id="apply" class="primary">Write this profile</button>
+    </div>
+    <canvas id="fplot"></canvas>
+    <div class="legend"><span class="orig">original (no high-pass)</span><span>filtered = table command</span><span class="lim">soft limits</span><span class="rec">shaded = the El Centro record (before/after: padding)</span></div>
+    <h3>Removed by the filter (original − filtered): slow sway only</h3>
+    <canvas id="fdiff"></canvas>
+    <h3 id="facchead">Acceleration: original record vs table command</h3>
+    <canvas id="facc"></canvas>
+    <div class="legend"><span class="acc">original record (scaled to 0.6 g)</span><span>table command</span></div>
+    <div class="fstats" id="fstats"></div>
+    <div id="fmsg"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ---- state fed by the event stream ---------------------------------------------
+const S = {
+  rail: null, pos: null, ref: null, end: null, meta: null,
+  t: [], x: [], peak: 0,
+  anchorT: null, anchorNow: 0,   // maps the browser clock to session time
+  yLo: -10, yHi: 10,
+};
+const DELAY = 0.08;   // s behind the newest point, so motion is interpolated, not stepped
+const RAIL_LEN = 700, DECK_W = 300, DISH_W = 275, PLATE_W = 88;
+
+function startMm() { return S.meta ? S.meta.start_mm : (S.rail ? S.rail.start_mm : null); }
+function live() { return S.meta && S.end === null; }
+
+function addPts(pts) {
+  const st = startMm(), now = performance.now();
+  for (const [t, x] of pts) {
+    S.t.push(t); S.x.push(x);
+    if (st !== null) {
+      const d = x - st;
+      S.peak = Math.max(S.peak, Math.abs(d));
+      S.yLo = Math.min(S.yLo, d); S.yHi = Math.max(S.yHi, d);
+    }
+  }
+  if (!S.t.length) return;
+  const target = S.t[S.t.length - 1] - DELAY;
+  const est = S.anchorT === null ? null : S.anchorT + (now - S.anchorNow) / 1000;
+  if (est === null || Math.abs(est - target) > 0.25) { S.anchorT = target; S.anchorNow = now; }
+  else { S.anchorT += (target - est) * 0.1; }
+}
+
+function newSession(meta, pts) {
+  Object.assign(S, { meta, t: [], x: [], peak: 0, anchorT: null, yLo: -10, yHi: 10, end: null });
+  if (meta && meta.cmd) {
+    for (const [, d] of meta.cmd) { S.yLo = Math.min(S.yLo, d); S.yHi = Math.max(S.yHi, d); }
+  }
+  addPts(pts);
+}
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onopen = () => setChip("conn", "ok", "Connected");
+  es.onerror = () => setChip("conn", "bad", "Disconnected: is the CLI running?");
+  es.addEventListener("session", e => { const d = JSON.parse(e.data); newSession(d.meta, d.pts); });
+  es.addEventListener("pts", e => addPts(JSON.parse(e.data)));
+  es.addEventListener("state", e => { Object.assign(S, JSON.parse(e.data)); filterOnState(); });
+}
+
+// ---- helpers ----------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function setChip(id, cls, text) {
+  const el = $(id);
+  el.className = "chip " + cls;
+  el.querySelector("b").textContent = text;
+}
+function fmtMm(v, sign) {
+  if (v === null || !isFinite(v)) return "–";
+  const s = (sign && v > 0 ? "+" : "") + v.toFixed(1);
+  return s.replace("-", "−") + "<small>mm</small>";
+}
+function interp(t) {
+  const T = S.t, X = S.x, n = T.length;
+  if (!n) return null;
+  if (t <= T[0]) return X[0];
+  if (t >= T[n - 1]) return X[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m; else hi = m; }
+  const f = (t - T[lo]) / (T[hi] - T[lo] || 1);
+  return X[lo] + f * (X[hi] - X[lo]);
+}
+function shownTime(now) {
+  const n = S.t.length;
+  if (!n) return null;
+  if (!live() || S.anchorT === null) return S.t[n - 1];
+  return Math.max(S.t[0], Math.min(S.t[n - 1], S.anchorT + (now - S.anchorNow) / 1000));
+}
+function setupCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, r.width, r.height);
+  return [g, r.width, r.height];
+}
+function niceStep(range, target) {
+  const raw = range / target, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+
+// ---- side view of the table ------------------------------------------------------------
+function drawRail(xc) {
+  const [g, W, H] = setupCanvas($("rail"));
+  const c = {
+    ink: css("--ink"), muted: css("--muted"), line: css("--line"), accent: css("--accent"),
+    soft: css("--accent-soft"), limit: css("--limit"), start: css("--start"), wood: css("--wood"),
+    woodD: css("--wood-dark"), metal: css("--metal"), metalD: css("--metal-dark"),
+    dish: css("--dish"), dishE: css("--dish-edge"),
+  };
+  // rail mm -> px; heights in mm above the base top, same scale
+  const x0 = -70, x1 = RAIL_LEN + 70;
+  const k = Math.min((W - 20) / (x1 - x0), (H - 46) / 168);       // 168 mm: -18 (base) .. 150
+  const ox = (W - k * (x1 - x0)) / 2 - k * x0, base = H - 28 - k * 18;
+  const X = mm => ox + k * mm, Y = mm => base - k * mm;
+  const box = (xa, ya, xb, yb, fill, stroke) => {
+    g.fillStyle = fill; g.fillRect(X(xa), Y(yb), k * (xb - xa), k * (yb - ya));
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.strokeRect(X(xa), Y(yb), k * (xb - xa), k * (yb - ya)); }
+  };
+
+  box(-50, -18, RAIL_LEN + 50, 0, c.wood, c.woodD);             // 18 mm plywood base
+  box(0, 0, RAIL_LEN, 40, c.metal, c.metalD);                     // 2040 rail on its narrow edge
+  box(-48, 27, 0, 69, c.metalD);                                  // motor (on its block)
+  box(-48, 0, 0, 27, c.wood, c.woodD);
+  box(RAIL_LEN, 0, RAIL_LEN + 20, 54, c.wood, c.woodD);           // idler stack
+  g.fillStyle = c.muted; g.font = "12px system-ui, sans-serif"; g.textAlign = "center";
+  g.fillText("motor", X(-24), Y(76));
+  g.fillText("idler", X(RAIL_LEN + 10), Y(61));
+
+  // soft limits and start position (carriage-centre positions), mm scale under the base
+  const st = startMm();
+  g.textBaseline = "top";
+  for (let m = 0; m <= RAIL_LEN; m += 50) {
+    g.strokeStyle = c.line; g.beginPath(); g.moveTo(X(m), base + k * 18 + 2); g.lineTo(X(m), base + k * 18 + (m % 100 ? 5 : 9)); g.stroke();
+    if (m % 100 === 0) { g.fillStyle = c.muted; g.fillText(m, X(m), base + k * 18 + 11); }
+  }
+  if (S.rail) {
+    for (const lim of [S.rail.min_mm, S.rail.max_mm]) {
+      g.strokeStyle = c.limit; g.setLineDash([4, 4]); g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(X(lim), Y(-18)); g.lineTo(X(lim), Y(140)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = c.limit; g.textBaseline = "bottom"; g.fillText("limit", X(lim), Y(142));
+    }
+  }
+  if (st !== null) {
+    g.strokeStyle = c.start; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(X(st), Y(-18)); g.lineTo(X(st), Y(140)); g.stroke();
+    g.fillStyle = c.start; g.textBaseline = "bottom"; g.fillText("start", X(st), Y(142));
+  }
+  // range covered in this session
+  if (S.x.length) {
+    let lo = Infinity, hi = -Infinity;
+    for (const v of S.x) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    g.fillStyle = c.soft; g.fillRect(X(lo), Y(48), Math.max(2, k * (hi - lo)), k * 8);
+  }
+  if (xc === null) return;
+  // carriage: gantry plate, riser, deck, dish
+  box(xc - PLATE_W / 2, 40, xc + PLATE_W / 2, 51, c.metal, c.metalD);
+  box(xc - 120, 51, xc + 120, 87, c.wood, c.woodD);
+  box(xc - DECK_W / 2, 87, xc + DECK_W / 2, 96, c.wood, c.woodD);
+  const r = DISH_W / 2, sag = 9.6;
+  g.fillStyle = c.dish; g.strokeStyle = c.dishE; g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(X(xc - r), Y(96)); g.lineTo(X(xc - r), Y(96 + 22));
+  g.quadraticCurveTo(X(xc), Y(96 + 22 - 2 * sag), X(xc + r), Y(96 + 22));
+  g.lineTo(X(xc + r), Y(96)); g.closePath(); g.fill(); g.stroke();
+  // centre marker
+  g.strokeStyle = c.accent; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(X(xc), Y(30)); g.lineTo(X(xc), Y(128)); g.stroke();
+  g.fillStyle = c.accent; g.beginPath(); g.arc(X(xc), Y(45.5), 4, 0, 7); g.fill();
+  // displacement arrow from the start marker
+  if (st !== null && Math.abs(xc - st) > 1) {
+    const yA = Y(132), dir = Math.sign(xc - st);
+    g.strokeStyle = c.accent; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(X(st), yA); g.lineTo(X(xc), yA); g.stroke();
+    g.beginPath(); g.moveTo(X(xc), yA); g.lineTo(X(xc) - dir * 7, yA - 4); g.lineTo(X(xc) - dir * 7, yA + 4); g.fill();
+  }
+}
+
+// ---- displacement vs time --------------------------------------------------------------
+function drawPlot(tNow) {
+  const [g, W, H] = setupCanvas($("plot"));
+  const ink = css("--muted"), grid = css("--grid"), accent = css("--accent"), cmdc = css("--cmd");
+  const st = startMm();
+  const L = 54, R = 12, T = 10, B = 28, pw = W - L - R, ph = H - T - B;
+  const n = S.t.length;
+  const dur = (S.meta && S.meta.duration) || Math.max(5, n ? S.t[n - 1] * 1.15 : 5);
+  const pad = 0.08 * (S.yHi - S.yLo);
+  const yLo = S.yLo - pad, yHi = S.yHi + pad;
+  const PX = t => L + pw * t / dur, PY = d => T + ph * (yHi - d) / (yHi - yLo);
+
+  g.font = "12px system-ui, sans-serif"; g.lineWidth = 1;
+  g.fillStyle = ink;
+  const ys = niceStep(yHi - yLo, 6);
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let v = Math.ceil(yLo / ys) * ys; v <= yHi; v += ys) {
+    g.strokeStyle = Math.abs(v) < 1e-9 ? css("--line") : grid;
+    g.beginPath(); g.moveTo(L, PY(v)); g.lineTo(L + pw, PY(v)); g.stroke();
+    g.fillText(String(Math.round(v)).replace("-", "−"), L - 8, PY(v));
+  }
+  const ts = niceStep(dur, 10);
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (let v = 0; v <= dur + 1e-9; v += ts) {
+    g.strokeStyle = grid; g.beginPath(); g.moveTo(PX(v), T); g.lineTo(PX(v), T + ph); g.stroke();
+    g.fillText(v + " s", PX(v), T + ph + 8);
+  }
+  g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle";
+  g.fillText("mm", 0, 0); g.restore();
+
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  if (S.meta && S.meta.cmd) {
+    g.strokeStyle = cmdc; g.lineWidth = 1.5; g.setLineDash([5, 4]);
+    g.beginPath();
+    S.meta.cmd.forEach(([t, d], i) => i ? g.lineTo(PX(t), PY(d)) : g.moveTo(PX(t), PY(d)));
+    g.stroke(); g.setLineDash([]);
+  }
+  if (n && st !== null && tNow !== null) {
+    // one min/max pair per pixel column keeps long runs cheap to draw
+    g.strokeStyle = accent; g.lineWidth = 2; g.lineJoin = "round";
+    g.beginPath();
+    let col = null, lo = 0, hi = 0, first = true;
+    const flush = () => {
+      if (col === null) return;
+      if (first) { g.moveTo(col, PY(lo)); first = false; } else g.lineTo(col, PY(lo));
+      if (hi !== lo) g.lineTo(col, PY(hi));
+    };
+    for (let i = 0; i < n && S.t[i] <= tNow; i++) {
+      const c = Math.round(PX(S.t[i])), d = S.x[i] - st;
+      if (c !== col) { flush(); col = c; lo = hi = d; } else { lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    }
+    flush();
+    const dNow = interp(tNow) - st;
+    g.lineTo(PX(tNow), PY(dNow));
+    g.stroke();
+    g.fillStyle = accent; g.beginPath(); g.arc(PX(tNow), PY(dNow), 4.5, 0, 7); g.fill();
+    if (live()) {
+      g.strokeStyle = accent; g.globalAlpha = 0.35; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(PX(tNow), T); g.lineTo(PX(tNow), T + ph); g.stroke(); g.globalAlpha = 1;
+    }
+  }
+  g.restore();
+}
+
+// ---- high-pass filter panel (served by filter_lab.py) ----------------------------------------
+// The slider is logarithmic: 0 .. 1000 -> HP_MIN .. HP_MAX Hz.
+const HP_MIN = 0.02, HP_MAX = 2, ISOLATOR_HZ = 0.5;   // FPS: T = 2.0 s
+const F = { hp: 0.3, order: 4, data: null, fps: null, seq: 0, timer: 0, fpsTimer: 0,
+  blocked: false, applying: false, synced: false, railKey: null, hoverT: null, dirty: true };
+
+function moving() { return S.meta && S.end === null && ["run", "sine", "move"].includes(S.meta.kind); }
+function hpToSlider(hp) { return Math.round(1000 * Math.log(hp / HP_MIN) / Math.log(HP_MAX / HP_MIN)); }
+function sliderToHp(s) {
+  const hp = HP_MIN * Math.pow(HP_MAX / HP_MIN, s / 1000);
+  return hp < 0.1 ? Math.round(hp * 200) / 200 : Math.round(hp * 100) / 100;
+}
+function hpStr(hp) { return String(+hp.toFixed(3)); }
+function fmsg(html, cls) { const el = $("fmsg"); el.className = cls ? cls + "-t" : ""; el.innerHTML = html || ""; }
+
+function setFilter(hp, order) {
+  F.hp = +hpStr(Math.min(HP_MAX, Math.max(HP_MIN, hp)));   // the server rounds to 3 decimals too
+  if (order) { F.order = order; $("order").value = String(order); }
+  $("hp").value = hpToSlider(F.hp);
+  $("hpnum").value = hpStr(F.hp);
+  F.fps = null; renderFilterStats();
+  clearTimeout(F.timer); F.timer = setTimeout(loadFilter, 120);
+}
+
+async function getJson(url, opts) {
+  const r = await fetch(url, opts);
+  const d = await r.json().catch(() => ({ error: "no reply from the CLI (HTTP " + r.status + ")" }));
+  if (!r.ok) { const e = new Error(d.error || "HTTP " + r.status); e.status = r.status; throw e; }
+  return d;
+}
+
+async function loadFilter(keepMsg) {
+  const seq = ++F.seq, q = `hp=${hpStr(F.hp)}&order=${F.order}`;
+  clearTimeout(F.fpsTimer);
+  try {
+    const d = await getJson("/api/filter?" + q);
+    if (seq !== F.seq) return;
+    F.blocked = false;
+    if (!F.synced) {   // start from the filter in the profile file
+      F.synced = true;
+      const c = d.current;
+      if (c && c.hp && (c.hp !== F.hp || c.order !== F.order)) return setFilter(c.hp, c.order);
+    }
+    F.data = d; F.dirty = true;
+    if (keepMsg !== true) fmsg("");
+  } catch (e) {
+    if (seq !== F.seq) return;
+    F.blocked = e.status === 409;
+    fmsg(e.message, F.blocked ? "warn" : "bad");
+    return;
+  }
+  renderFilterStats();
+  F.fpsTimer = setTimeout(async () => {      // the simulator takes about 2 s: only for a settled value
+    try {
+      const d = await getJson("/api/fps?" + q);
+      if (seq === F.seq) { F.fps = d; renderFilterStats(); }
+    } catch (e) { if (seq === F.seq) { F.fps = { error: e.message }; renderFilterStats(); } }
+  }, 350);
+}
+
+async function applyFilter() {
+  F.applying = true; renderFilterStats();
+  fmsg("Writing the profile…");
+  try {
+    const d = await getJson("/api/apply", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hp: +hpStr(F.hp), order: F.order }) });
+    fmsg(`Wrote <code>${d.files.join("</code>, <code>")}</code> (${d.name}, crc ${d.crc}). ` +
+      `The ESP32 keeps playing its old profile until the firmware is flashed: ` +
+      `<code>cd firmware &amp;&amp; pio run -t upload</code>, then run Setup again (flashing resets the reference).`, "ok");
+  } catch (e) { fmsg(e.message, "bad"); }
+  F.applying = false;
+  loadFilter(true);
+}
+
+function filterOnState() {
+  const key = JSON.stringify(S.rail);
+  if (key !== F.railKey) { F.railKey = key; if (F.data) loadFilter(); }   // soft limits feed the rail check
+  else if (F.blocked && !moving()) loadFilter();
+}
+
+function fstat(k, v, s, cls) {
+  return `<div><div class="k">${k}</div><div class="v ${cls || ""}">${v}</div><div class="s">${s || ""}</div></div>`;
+}
+function renderFilterStats() {
+  const d = F.data, c = d && d.current;
+  $("fcur").textContent = c ? `Profile file now: HP ${c.hp} Hz, order ${c.order} (crc ${c.crc})` : "";
+  const same = c && d && c.hp === d.hp && c.order === d.order;
+  const btn = $("apply");
+  btn.disabled = !d || F.applying || same || !d.stats.fits || d.hp !== F.hp || d.order !== F.order;
+  btn.textContent = same ? "In the profile file" : "Write this profile";
+  if (!d) { $("fstats").innerHTML = ""; return; }
+  $("facchead").textContent = "Acceleration: original record vs table command — the jagged part is all there " +
+    `(correlation ${d.stats.acc_corr.toFixed(3)} over the record)`;
+  const st = d.stats, r = d.rail, mm = v => v.toFixed(0).replace("-", "−");
+  let railNote = `inside the soft limits ${mm(r.min_mm)}–${mm(r.max_mm)} mm`;
+  if (!st.fits) railNote = st.start_fit !== null
+    ? `leaves the soft limits ${mm(r.min_mm)}–${mm(r.max_mm)}; fits with start_mm ≈ ${mm(st.start_fit)}`
+    : `longer than the ${mm(r.max_mm - r.min_mm)} mm between the soft limits`;
+  const f = F.fps && F.hp === F.fps.hp && F.order === F.fps.order ? F.fps : null;
+  let fu = ["…", "simulating (≈ 2 s)", ""], fa = ["…", "", ""];
+  if (F.fps && F.fps.error) fu = ["–", F.fps.error, "bad-t"];
+  else if (f) {
+    fu = [f.u_max.toFixed(1) + " mm", `design ${f.u_cap} mm, dish rim at ${f.rim} mm`,
+      f.u_max <= f.u_cap + 1 ? "ok-t" : f.u_max <= f.rim ? "warn-t" : "bad-t"];
+    fa = [f.a_max.toFixed(3) + " g", `${Math.round(100 * (1 - f.a_max / f.table_a_max))} % below the table's ${f.table_a_max.toFixed(2)} g`, ""];
+  }
+  const hpCls = d.hp >= ISOLATOR_HZ * 0.9 ? "warn-t" : "";
+  const hpNote = d.hp >= ISOLATOR_HZ * 0.9
+    ? `near or above the isolator's own ${ISOLATOR_HZ} Hz: it would look better than it is`
+    : `below the isolator's own ${ISOLATOR_HZ} Hz (T = 2.0 s)`;
+  $("fstats").innerHTML =
+    fstat("Table stroke", mm(st.stroke) + " mm", `+${mm(st.up)} / ${mm(st.down)} mm about the start`) +
+    fstat("On the rail", `${mm(st.rail_lo)}–${mm(st.rail_hi)} mm`, railNote, st.fits ? "ok-t" : "bad-t") +
+    fstat("Slow sway (&lt; 1 Hz)", "±" + mm(st.sway) + " mm", "this is what the cutoff changes") +
+    fstat("Shaking (&gt; 1 Hz)", "±" + mm(st.tremor) + " mm", "the quake's detail: same at every cutoff") +
+    fstat("Table peak speed · accel", `${st.v_max.toFixed(2)} m/s · ${st.a_max.toFixed(2)} g`,
+      `${st.delta_max} µsteps/ms peak (limit 127)${st.v_max > 0.7 ? "; above the 0.7 m/s speed test" : ""}`,
+      st.delta_max >= 127 ? "bad-t" : st.v_max > 0.7 ? "warn-t" : "") +
+    fstat("FPS slider u_max (simulated)", fu[0], fu[1], fu[2]) +
+    fstat("FPS slider a_max", fa[0], fa[1], fa[2]) +
+    fstat("Cutoff", `${hpStr(d.hp)} Hz, order ${d.order}`, hpNote, hpCls);
+}
+
+function drawChart(id, t, series, hlines, span, readout, unit = "mm") {
+  const cv = $(id), [g, W, H] = setupCanvas(cv);
+  const L = 54, R = 12, T = 10, B = 28, pw = W - L - R, ph = H - T - B;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.y) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  for (const h of hlines) { lo = Math.min(lo, h.y); hi = Math.max(hi, h.y); }
+  const pad = 0.06 * (hi - lo || 1); lo -= pad; hi += pad;
+  const t0 = t[0], t1 = t[t.length - 1];
+  const PX = x => L + pw * (x - t0) / (t1 - t0), PY = y => T + ph * (hi - y) / (hi - lo);
+  cv._map = { L, pw, t0, t1 };
+  const muted = css("--muted");
+  g.font = "12px system-ui, sans-serif"; g.lineWidth = 1;
+  g.fillStyle = css("--grid"); g.globalAlpha = 0.6;
+  g.fillRect(PX(span[0]), T, PX(span[1]) - PX(span[0]), ph); g.globalAlpha = 1;
+  g.fillStyle = muted;
+  const ys = niceStep(hi - lo, ph > 200 ? 6 : 3), dec = Math.max(0, -Math.floor(Math.log10(ys) + 1e-9));
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let v = Math.ceil(lo / ys) * ys; v <= hi; v += ys) {
+    g.strokeStyle = Math.abs(v) < ys / 1e3 ? css("--line") : css("--grid");
+    g.beginPath(); g.moveTo(L, PY(v)); g.lineTo(L + pw, PY(v)); g.stroke();
+    g.fillText((Math.abs(v) < ys / 1e3 ? 0 : v).toFixed(dec).replace("-", "−"), L - 8, PY(v));
+  }
+  const ts = niceStep(t1 - t0, 10);
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (let v = Math.ceil(t0 / ts) * ts; v <= t1 + 1e-9; v += ts) {
+    g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(PX(v), T); g.lineTo(PX(v), T + ph); g.stroke();
+    g.fillText(v + " s", PX(v), T + ph + 8);
+  }
+  g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle";
+  g.fillText(unit, 0, 0); g.restore();
+
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  for (const h of hlines) {
+    g.strokeStyle = h.color; g.lineWidth = 1.5; g.setLineDash([5, 4]);
+    g.beginPath(); g.moveTo(L, PY(h.y)); g.lineTo(L + pw, PY(h.y)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = h.color; g.textAlign = "right"; g.textBaseline = h.y > 0 ? "top" : "bottom";
+    g.fillText(h.label, L + pw - 4, PY(h.y) + (h.y > 0 ? 3 : -3));
+  }
+  for (const s of series) {
+    g.strokeStyle = s.color; g.lineWidth = s.width; g.lineJoin = "round";
+    g.beginPath();
+    s.y.forEach((v, i) => i ? g.lineTo(PX(t[i]), PY(v)) : g.moveTo(PX(t[i]), PY(v)));
+    g.stroke();
+  }
+  if (F.hoverT !== null) {
+    const i = Math.max(0, Math.min(t.length - 1, Math.round((F.hoverT - t0) / (t[1] - t[0]))));
+    g.strokeStyle = muted; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(PX(t[i]), T); g.lineTo(PX(t[i]), T + ph); g.stroke();
+    for (const s of series) { g.fillStyle = s.color; g.beginPath(); g.arc(PX(t[i]), PY(s.y[i]), 3.5, 0, 7); g.fill(); }
+    const text = `t = ${t[i].toFixed(2)} s   ` + readout(i);
+    g.font = "600 12px system-ui, sans-serif";
+    const w = g.measureText(text).width + 12, x = Math.min(PX(t[i]) + 8, L + pw - w - 2);
+    g.fillStyle = css("--panel"); g.globalAlpha = 0.9; g.fillRect(x, T + 18, w, 20); g.globalAlpha = 1;
+    g.fillStyle = css("--ink"); g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(text, x + 6, T + 28);
+  }
+  g.restore();
+}
+
+function drawFilter() {
+  const d = F.data;
+  if (!d) {
+    for (const id of ["fplot", "fdiff", "facc"]) {
+      const [g, W, H] = setupCanvas($(id));
+      g.fillStyle = css("--muted"); g.font = "13px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText("loading…", W / 2, H / 2);
+    }
+    return;
+  }
+  const r = d.rail, removed = d.orig.map((v, i) => v - d.filt[i]);
+  const mm = v => (v > 0 ? "+" : "") + v.toFixed(1).replace("-", "−") + " mm";
+  drawChart("fplot", d.t,
+    [{ y: d.orig, color: css("--orig"), width: 1.5 }, { y: d.filt, color: css("--accent"), width: 2 }],
+    [{ y: r.max_mm - r.start_mm, color: css("--limit"), label: "soft limit" },
+     { y: r.min_mm - r.start_mm, color: css("--limit"), label: "soft limit" }],
+    d.record, i => `original ${mm(d.orig[i])}   filtered ${mm(d.filt[i])}`);
+  drawChart("fdiff", d.t, [{ y: removed, color: css("--removed"), width: 1.5 }], [], d.record,
+    i => `removed ${mm(removed[i])}`);
+  const gg = v => (v > 0 ? "+" : "") + v.toFixed(3).replace("-", "−") + " g";
+  drawChart("facc", d.t,
+    [{ y: d.acc_orig, color: css("--orig"), width: 2.5 }, { y: d.acc_filt, color: css("--accent"), width: 1.2 }],
+    [], d.record, i => `record ${gg(d.acc_orig[i])}   table ${gg(d.acc_filt[i])}`, "g");
+}
+
+function initFilter() {
+  $("hp").addEventListener("input", e => setFilter(sliderToHp(+e.target.value)));
+  $("hpnum").addEventListener("change", e => { const v = parseFloat(e.target.value); if (v > 0) setFilter(v); });
+  $("order").addEventListener("change", e => setFilter(F.hp, +e.target.value));
+  document.querySelectorAll(".presets button").forEach(b => b.addEventListener("click", () => setFilter(+b.dataset.hp)));
+  $("apply").addEventListener("click", applyFilter);
+  for (const id of ["fplot", "fdiff", "facc"]) {
+    const cv = $(id);
+    cv.addEventListener("mousemove", e => {
+      const m = cv._map; if (!m) return;
+      const f = (e.clientX - cv.getBoundingClientRect().left - m.L) / m.pw;
+      F.hoverT = f < 0 || f > 1 ? null : m.t0 + f * (m.t1 - m.t0); F.dirty = true;
+    });
+    cv.addEventListener("mouseleave", () => { F.hoverT = null; F.dirty = true; });
+  }
+  window.addEventListener("resize", () => { F.dirty = true; });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { F.dirty = true; });
+  setFilter(F.hp, F.order);
+}
+
+// ---- frame -------------------------------------------------------------------------------
+const END_TEXT = { done: ["ok", "Done"], stop: ["warn", "Stopped"], abort: ["bad", "Aborted"],
+  limit: ["bad", "Stopped at a soft limit"], fault: ["bad", "Fault"], error: ["bad", "Error"] };
+const KIND_TEXT = { run: "Shaking", sine: "Sine test", move: "Moving", preview: "Preview (no table)", replay: "Replay (recorded)" };
+
+function frame(now) {
+  const tNow = shownTime(now);
+  let xc = live() && tNow !== null ? interp(tNow) : (S.pos !== null ? S.pos : (S.x.length ? S.x[S.x.length - 1] : null));
+  const st = startMm();
+  $("disp").innerHTML = xc !== null && st !== null ? fmtMm(xc - st, true) : "–";
+  $("railx").innerHTML = fmtMm(xc, false);
+  $("peak").innerHTML = S.x.length ? fmtMm(S.peak, false) : "–";
+  const dur = S.meta && S.meta.duration;
+  $("time").innerHTML = tNow === null ? "–" : tNow.toFixed(1) + (dur ? "<small>/ " + dur.toFixed(1) + " s</small>" : "<small>s</small>");
+  $("label").textContent = S.meta ? S.meta.label : "waiting for a run";
+  $("cmdlegend").style.display = S.meta && S.meta.cmd ? "" : "none";
+  $("tracelegend").textContent = S.meta && S.meta.trace ? S.meta.trace : "executed (step counter)";
+  $("cmdlegend").textContent = S.meta && S.meta.kind === "preview" ? "still to come" : "commanded";
+  $("refwarn").style.display = S.ref === false ? "inline" : "none";
+  if (!S.meta) setChip("status", "", "Idle");
+  else if (S.end === null) setChip("status", "live", KIND_TEXT[S.meta.kind] || "Running");
+  else { const [cls, txt] = END_TEXT[S.end] || ["warn", S.end]; setChip("status", cls, txt); }
+  drawRail(xc);
+  drawPlot(tNow);
+  if (F.dirty) { F.dirty = false; drawFilter(); }
+  requestAnimationFrame(frame);
+}
+
+connect();
+initFilter();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

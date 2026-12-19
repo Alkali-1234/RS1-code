@@ -1,0 +1,16 @@
+{
+  "command": "run 25",
+  "start_reply": "OK run src=elcentro_NS_0.6g pct=25.0 n_ms=46180 crc=8e7bc020 lo_mm=324.65 hi_mm=427.40 adxl=0 adxl_hz=1600",
+  "end": {
+    "reason": "stop",
+    "ms": "38497",
+    "pos_mm": "391.600",
+    "underruns": "0",
+    "samples": "0",
+    "overruns": "0",
+    "dropped": "0"
+  },
+  "frames": 0,
+  "bad_frames": 0,
+  "profile_crc_on_disk": "8e7bc020"
+}
