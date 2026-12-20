@@ -1,4 +1,4 @@
-"""Black-and-white, LaTeX-like matplotlib style (same rcParams as severe_records/plot_hvsc.py)."""
+"""Black-and-white, LaTeX-like matplotlib style."""
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402

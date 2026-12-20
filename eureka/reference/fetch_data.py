@@ -1,4 +1,6 @@
 """Re-fetch the open seismic records used in this project and print their peak accelerations.
+Kept as the provenance of CLAUDE.md §5.5. These records were removed from the repo on 2026-12-19 and are
+not design inputs; the design records come from reference/fetch_records.py.
 Needs: pip install obspy numpy  (network access to geofon.gfz-potsdam.de, zenodo.org, service.geonet.org.nz)
 Usage: python fetch_data.py OUTDIR
 """

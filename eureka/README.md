@@ -19,6 +19,23 @@ python3.13 -m venv .venv
 `data/elcentro_NS.csv` was decoded from CLAUDE.md Appendix B, with the checksum verified:
 `.venv/bin/python reference/load_elcentro.py CLAUDE.md data/elcentro_NS.csv`.
 
+**Design records (SNI 1726:2019 Pasal 12.3.3, seven horizontal pairs).** Three pairs download with no account.
+`reference/fetch_records.py` fetches them and writes `time,acc_g` CSVs to `data/`, plus `data/records_manifest.csv`
+(source, station, azimuth, dt, PGA, SHA-256). Nothing is scaled; scaling waits on the design site and site class.
+
+```bash
+.venv/bin/python reference/fetch_records.py                  # or --from-dir DIR with the files already downloaded
+```
+
+| File | Record | Source |
+|---|---|---|
+| `elcentro_NS.csv`, `elcentro_EW.csv` | 1940 Imperial Valley, El Centro | vibrationdata.com (`elcentro.dat`, `elcentro_EW.dat`) |
+| `maule2010_CCSP_007.csv`, `maule2010_CCSP_097.csv` | 2010 Maule Mw 8.8, CCSP San Pedro de la Paz, 109 km (megathrust) | USGS NSMP `20100227_0634` corrected, SMC |
+| `nisqually2001_2101_180.csv`, `nisqually2001_2101_270.csv` | 2001 Nisqually Mw 6.8, 2101 Olympia WDOT Highway Test Lab, 18 km (intraslab) | USGS NSMP `20010228_1` corrected, SMC |
+
+The other four pairs (Landers 1992, Tohoku 2011, Tokachi-oki 2003, Geiyo 2001) need a free PEER or NIED account.
+Load the USGS files with `--units g` (the default).
+
 ## What is computed
 
 - Simulator: `fps_ref.py` (CLAUDE.md A.2 and §3.7), a batched RK4 over all R values, with two friction models (`--friction`):
@@ -38,8 +55,8 @@ python3.13 -m venv .venv
 |---|---|
 | Built-in El Centro NS | `--source elcentro` (default), optionally `--pga 0.349` |
 | CSV / text (time, acc) | `--source rec.csv --units g\|m/s2\|cm/s2`. Comma or whitespace separated; header lines are skipped |
-| miniSEED with StationXML | `--source x.mseed --inventory x.xml --channel HN2 [--location 20] [--pre-filt 0.05,0.1,40,45]`. The response is removed to ACC after demeaning, as in `plot_hvsc.py` |
-| miniSEED already in physical units | `--source PPSI.HNN.mseed --units cm/s2` (the Zenodo BMKG files) |
+| miniSEED with StationXML | `--source x.mseed --inventory x.xml --channel HN2 [--location 20] [--pre-filt 0.05,0.1,40,45]`. The response is removed to ACC after demeaning |
+| miniSEED already in physical units | `--source x.HNN.mseed --units cm/s2` |
 
 `--pga` amplitude-scales any source. `--t-start` drops the beginning of the record (the PGA is then taken from what remains). `--duration` sets the simulated length; past the end of the record the ground is at rest.
 
@@ -81,7 +98,7 @@ The wizard prints the equivalent command line, so any interactive run can be rep
 
 - `reference/check_ref.py .` passes with the modified `fps_ref.py`: period 1.73760 s, first drop 30.021 mm, rest position −8.665 mm. With stick-slip (2026-10-14) the rest position is −9.923 mm, exactly the last turning point: the old −8.665 mm was creep from the `tanh` regularisation.
 - `rstar_builder.py --pga 0.349 --u-cap-mm 30 --duration 30 --friction tanh` gives R\* = 0.2752 m, u_max = 29.82 mm, a_rms = 0.0558 g, a_max = 0.2042 g. This is identical to the verbatim `reference/compare_notes.py` and to CLAUDE.md §6.1. The stick-slip default with μ = 0.10 gives R\* = 0.2884 m, u_max = 29.75 mm, a_rms = 0.0558 g, a_max = 0.1993 g. More stick-slip checks are in CLAUDE.md §6.
-- A CSV copy of El Centro in m/s² gives the same R\*. The HVSC HN2 miniSEED loads with PGA 1.679 g (CLAUDE.md §5.5).
+- A CSV copy of El Centro in m/s² gives the same R\*. The HVSC HN2 miniSEED loaded with PGA 1.679 g (CLAUDE.md §5.5); that record was removed from the repo on 2026-12-19.
 
 **Caveat:** absolute numbers are fps_ref's. The CLAUDE.md §6.1 discrepancy with the notes (a_rms 0.0387 g) is still unresolved. For production tables, use the owner's own record (`--source path`) once that is settled.
 
@@ -104,14 +121,14 @@ Open `http://localhost:3000`. From a phone or laptop on the same network, use `h
 
 **Storage.** `web-data/tasks/<id>/task.json` holds the task and its run history, and each run folder holds `grid.csv` / `table.csv` / `sweep_grid.csv`, the `timeseries*.csv` files, the PDF/PNG figure, `result.json` and `log.txt`. Uploaded records go to `web-data/uploads/`, phone recordings to `web-data/recordings/`. Neither is ever overwritten, so old runs stay reproducible. If the server stops mid-run, the run is killed and shows as *interrupted* after a restart.
 
-**Waveform library.** The source picker lists built-in El Centro, every `.csv/.txt/.dat/.mseed` under `data/`, `indonesia_raw_waveforms (1)/raw/` and `severe_records/raw/`, uploads, and phone recordings (group *Recordings*). `.xml` files are offered as StationXML inventories. The server only accepts paths inside those folders.
+**Waveform library.** The source picker lists built-in El Centro, every `.csv/.txt/.dat/.mseed` under `data/`, uploads, and phone recordings (group *Recordings*). `.xml` files are offered as StationXML inventories. The server only accepts paths inside those folders.
 
 | Env var | Default | Meaning |
 |---|---|---|
 | `FPS_ROOT` | parent of `web/` | where the Python scripts live |
 | `FPS_PYTHON` | `$FPS_ROOT/.venv/bin/python` | interpreter |
 | `FPS_DATA` | `$FPS_ROOT/web-data` | tasks, uploads and recordings |
-| `FPS_WAVEFORM_DIRS` | `data:indonesia_raw_waveforms (1)/raw:severe_records/raw` | library folders, relative to `FPS_ROOT`, `:`-separated |
+| `FPS_WAVEFORM_DIRS` | `data` | library folders, relative to `FPS_ROOT`, `:`-separated |
 | `MAX_CONCURRENT` | `2` | simulations run at the same time; the rest are queued |
 
 **Recording from a phone.** A *Recording* task (New task → Recording) captures the phone's accelerometer, saves it on the server and compares it with another record.

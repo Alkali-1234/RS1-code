@@ -23,8 +23,6 @@ WORKDIR /app
 COPY fps_ref.py rstar_builder.py umax_table_builder.py waveform_tool.py ./
 COPY fps_common/ ./fps_common/
 COPY data/ ./data/
-COPY ["indonesia_raw_waveforms (1)/raw", "./indonesia_raw_waveforms (1)/raw"]
-COPY severe_records/raw ./severe_records/raw
 COPY --from=web /src/web/.next/standalone ./web/
 COPY --from=web /src/web/.next/static ./web/.next/static
 COPY --from=web /src/web/public ./web/public

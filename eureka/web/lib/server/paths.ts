@@ -11,7 +11,7 @@ export const RECORDINGS_DIR = path.join(DATA_DIR, "recordings")
 export const MAX_CONCURRENT = Math.max(1, Number(process.env.MAX_CONCURRENT ?? 2) || 2)
 
 /** Folders (relative to FPS_ROOT, separated by ":") scanned for waveform and StationXML files. */
-export const WAVEFORM_DIRS = (process.env.FPS_WAVEFORM_DIRS ?? "data:indonesia_raw_waveforms (1)/raw:severe_records/raw")
+export const WAVEFORM_DIRS = (process.env.FPS_WAVEFORM_DIRS ?? "data")
   .split(":")
   .map((d) => d.trim())
   .filter(Boolean)

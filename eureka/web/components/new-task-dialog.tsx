@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 const ICONS: Record<TaskType, React.ComponentType<{ className?: string }>> = { rstar: SigmaIcon, umax: TableIcon, record: SmartphoneIcon }
 const PLACEHOLDERS: Record<TaskType, string> = {
   rstar: "e.g. El Centro 0.349 g, u_cap 30 mm",
-  umax: "e.g. Table 25–40 mm, HVSC HN2",
+  umax: "e.g. Table 25–40 mm, El Centro NS",
   record: "e.g. Shake table run 3, isolated deck",
 }
 
