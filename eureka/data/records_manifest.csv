@@ -1,0 +1,6 @@
+file,event,source,station,azimuth_deg,dt_s,length_s,n,pga_g,sha256
+elcentro_EW.csv,1940 Imperial Valley (El Centro),https://www.vibrationdata.com/elcentro_EW.dat,"El Centro, Imperial Valley Irrigation District",EW (90),0.02,53.46,2674,0.214137,6644c9f3d96dda634642d31a2ccf0f1cf49f236b05ed38ba807ade3b469acffb
+maule2010_CCSP_007.csv,maule2010,https://ca.water.usgs.gov/nsmp/20100227_0634/zips/20100227_0634_corr.zip :: CCSP.HNN.._a.smc,"CCSP Colegio San Pedro, Concepcion",7,0.01,201.99,20200,0.650905,06de88a1a3e6ca2c4e3d6f892a294a218543be5b5fda52c7cf283c98d776ccba
+maule2010_CCSP_097.csv,maule2010,https://ca.water.usgs.gov/nsmp/20100227_0634/zips/20100227_0634_corr.zip :: CCSP.HNE.._a.smc,"CCSP Colegio San Pedro, Concepcion",97,0.01,201.99,20200,0.605406,afed1af4e7f8ed7e62ba3aea2ba6e5cbb728c965c00bde672f4ffa569fbb14f7
+nisqually2001_2101_180.csv,nisqually2001,https://ca.water.usgs.gov/nsmp/20010228_1/zips/20010228_1_corr.zip :: 0730a_a.smc,"2101 2101 WA: Olympia, WSDOT Test Lab",180,0.005,109.995,22000,0.222023,cca19d31fff0792562b6360463c93bc1294f134e2fee55e53b906beba0db2976
+nisqually2001_2101_270.csv,nisqually2001,https://ca.water.usgs.gov/nsmp/20010228_1/zips/20010228_1_corr.zip :: 0730c_a.smc,"2101 2101 WA: Olympia, WSDOT Test Lab",270,0.005,109.995,22000,0.255062,1972f7f508ba2f0f6644cca1688f2f541a71c0c67fbe94c7a881ef08c9ac0b57
