@@ -10,6 +10,7 @@
             "includePath": [
                 "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/include",
                 "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/src",
+                "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/CommandHandler",
                 "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/Sensor",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/newlib/platform_include",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include",
@@ -207,7 +208,6 @@
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/dio_qspi/include",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/cores/esp32",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/variants/esp32",
-                "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/CommandHandler",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/ArduinoOTA/src",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/AsyncUDP/src",
                 "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
@@ -248,6 +248,7 @@
                 "path": [
                     "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/include",
                     "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/src",
+                    "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/CommandHandler",
                     "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/Sensor",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/newlib/platform_include",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include",
@@ -445,7 +446,6 @@
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/dio_qspi/include",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/cores/esp32",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/variants/esp32",
-                    "/Users/muhammadalgazelfaizun/development/RS1/friction_test/RS1_friction_test/lib/CommandHandler",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/ArduinoOTA/src",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/AsyncUDP/src",
                     "/Users/muhammadalgazelfaizun/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",

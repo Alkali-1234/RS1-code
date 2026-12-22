@@ -17,5 +17,5 @@ class CommandHandler {
     }
   public:
     CommandHandler();
-    void handleCommand(String command, Sensor& sensor);
+    void handleCommand(String command, Sensor& sensor, Preferences &prefs);
 };

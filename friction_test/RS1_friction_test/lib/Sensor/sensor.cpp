@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <sensor.h>
+#include <Preferences.h>
 
 Sensor::Sensor(byte DOUT_pin, byte CLK_pin, int32_t gravity) {
   _DOUT_pin = DOUT_pin;
@@ -89,4 +90,19 @@ void Sensor::begin() {
   pinMode(_DOUT_pin, INPUT);
   pinMode(_CLK_pin, OUTPUT);
   digitalWrite(_CLK_pin, LOW);
+}
+
+void Sensor::saveValues(Preferences &pref) {
+  Serial.printf("Saving: Weight -> %.3f Offset -> %.3f", _weight, _offset);
+  pref.putFloat("weight", _weight);
+  pref.putFloat("offset", _offset);
+}
+
+void Sensor::loadValues(Preferences &pref) {
+  if (pref.isKey("weight")) {
+    _weight = pref.getFloat("weight");
+  }
+  if (pref.isKey("offset")) {
+    _offset = pref.getFloat("offset");
+  }
 }

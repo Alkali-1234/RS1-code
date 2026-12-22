@@ -5,7 +5,7 @@ CommandHandler::CommandHandler()
 {
 }
 
-void CommandHandler::handleCommand(String command, Sensor &sensor)
+void CommandHandler::handleCommand(String command, Sensor &sensor, Preferences &prefs)
 {
   std::vector<String> args = _handleArgs(command);
   if (args[0] == "tare") {
@@ -17,4 +17,8 @@ void CommandHandler::handleCommand(String command, Sensor &sensor)
     float_t mass = args[2].toFloat();
     sensor.calibrate(samples, mass);
   }
+  if (args[0] == "save") {
+    sensor.saveValues(prefs);
+  }
+  
 }

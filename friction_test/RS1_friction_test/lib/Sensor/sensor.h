@@ -2,6 +2,7 @@
 #define SENSOR_H
 
 #include <Arduino.h>
+#include <Preferences.h>
 
 class Sensor
 {
@@ -24,6 +25,8 @@ public:
   float_t read();
   void tare(int8_t samples);
   void calibrate(int8_t samples, float_t mass);
+  void saveValues(Preferences &prefs);
+  void loadValues(Preferences &prefs);
 };
 
 #endif
