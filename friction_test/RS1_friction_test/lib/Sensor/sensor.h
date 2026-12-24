@@ -19,7 +19,7 @@ private:
   float_t _weight = 1; //* Value per newton of force
 
 public:
-  Sensor(byte DOUT_pin, byte CLK_pin, int32_t gravity);
+  Sensor(byte DOUT_pin, byte CLK_pin, float_t gravity);
   void begin();
   float_t readRaw();
   float_t read();

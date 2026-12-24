@@ -19,8 +19,8 @@
 //*   Sine    — a test motion  y(t) = A * envelope(t) * sin(2 pi f t),
 //*             computed on the fly. The envelope rises smoothly from 0 to 1
 //*             and falls back to 0 at the end, so the table never jumps. There
-//*             is 1 s of standing still before and after, so the accelerometer
-//*             log shows the at-rest level.
+//*             is 1 s of standing still before and after, so a measurement of
+//*             the deck shows the at-rest level.
 //* ============================================================================
 #pragma once
 #include <Arduino.h>

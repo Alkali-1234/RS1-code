@@ -2,7 +2,7 @@
 #include <sensor.h>
 #include <Preferences.h>
 
-Sensor::Sensor(byte DOUT_pin, byte CLK_pin, int32_t gravity) {
+Sensor::Sensor(byte DOUT_pin, byte CLK_pin, float_t gravity) {
   _DOUT_pin = DOUT_pin;
   _CLK_pin = CLK_pin;
   _gravity = gravity;

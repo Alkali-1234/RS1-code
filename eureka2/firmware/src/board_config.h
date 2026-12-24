@@ -15,7 +15,7 @@
 
 //* Firmware version, reported by "ping" and in the "EVT ready" boot line, so the
 //* laptop can tell which build is on the board.
-#define FW_VERSION "0.3.1"
+#define FW_VERSION "0.4.0"
 
 //* Serial link to the laptop. 460800 baud is the fastest rate the board's
 //* CH340 USB-serial chip handles reliably on macOS (921600 arrives garbled).
@@ -34,19 +34,6 @@ namespace Pins {
 constexpr uint8_t MOTOR_STEP = 25;    //* board pin "S"
 constexpr uint8_t MOTOR_DIR = 26;     //* board pin "D"
 constexpr uint8_t MOTOR_ENABLE = 27;  //* board pin "E"
-
-//* ADXL345 accelerometer (GY-291 module) on the ESP32's SPI bus.
-//* SPI = 4 wires: clock (SCK), data from the sensor (MISO), data to the sensor
-//* (MOSI) and chip select (CS, pulled LOW while we talk to the chip).
-constexpr uint8_t ACCEL_SCK = 18;   //* module pin "SCL"
-constexpr uint8_t ACCEL_MISO = 19;  //* module pin "SDO"
-constexpr uint8_t ACCEL_MOSI = 23;  //* module pin "SDA"
-constexpr uint8_t ACCEL_CS = 5;     //* module pin "CS"
-
-//* HX711 load-cell amplifier/ADC. It has its own two-wire protocol:
-//* DT = data out of the chip, SCK = clock we generate to shift the bits out.
-constexpr uint8_t LOADCELL_DT = 32;
-constexpr uint8_t LOADCELL_SCK = 33;
 
 }  //* namespace Pins
 

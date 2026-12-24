@@ -6,12 +6,11 @@ Usage:
     python shake.py setup           direction test -> left reference -> start position
     python shake.py dirtest         direction test only
     python shake.py status | config | start | off
-    python shake.py jog MM [SPEED]
-    python shake.py run [PCT]       El Centro + accelerometer log (same as log_run.py)
-    python shake.py sine F A [CYC]  sine test + log: F Hz, A mm amplitude
-    python shake.py adxl            one accelerometer reading (axis check)
-    python shake.py weight          live load cell reading (--tare, --cal GRAMS)
-    python shake.py friction V D    drag at V mm/s over D mm, log the load (--mass-g M: mu_k)
+    python shake.py setref [MM]     force the reference: the carriage is HERE, at x = MM
+                                    (default ref_mm); no setup steps, no motion
+    python shake.py jog MM [SPEED]  move MM mm (+ = right) at SPEED mm/s
+    python shake.py run [PCT]       El Centro + run record (same as log_run.py)
+    python shake.py sine F A [CYC]  sine test + record: F Hz, A mm amplitude
     python shake.py set KEY VALUE   e.g. set start_mm 393
     python shake.py term            raw serial terminal (type firmware commands)
     python shake.py live            menu + live web view of the carriage position
@@ -77,6 +76,7 @@ class Table:
         self.events = []  # EVT lines not consumed yet
         self.view = NullView()  # live web view, see live_view.py
         self._polls = 0  # 'status' polls sent for the view whose reply is still due
+        self.last_speed = 0.0  # mm/s the firmware used for the last jog / move
 
     def close(self):
         self.ser.close()
@@ -164,7 +164,6 @@ class Table:
             "running": kv["run"] == "1",
             "pos_mm": float(kv["pos_mm"]),
             "dir_inv": kv["dir_inv"] == "1",
-            "adxl": kv.get("adxl") == "1",
         }
         self.view.point(s["pos_mm"], ref=s["referenced"])
         return s
@@ -210,14 +209,21 @@ class Table:
         cfg = self.config()
         self.view.begin("move", command, cfg)
         try:
-            self.cmd(command)
+            reply = self.cmd(command)
         except TableError:
             self.view.end("error")
             raise
-        return self.wait_done(abs(dist_mm) / speed + 2 * speed / cfg["accel"] + 3.0)
+        # The firmware limits the speed (more so before "setref"), so time the
+        # move with the speed it reports, not the one asked for.
+        self.last_speed = float(parse_kv(reply).get("speed", speed))
+        return self.wait_done(abs(dist_mm) / self.last_speed
+                              + 2 * self.last_speed / cfg["accel"] + 3.0)
 
     def jog(self, mm, speed=None):
-        speed = speed or self.config()["jog_speed"]
+        if speed is None:
+            speed = self.config()["jog_speed"]
+        if not speed > 0:
+            raise TableError("velocity must be above 0 mm/s (the sign of the distance sets the direction)")
         return self._move(f"jog {mm:g} {speed:g}", mm, speed)
 
     def move_to(self, x_mm, speed=None):
@@ -279,7 +285,6 @@ def print_status(t):
     print(f"   motor      {'ENABLED (holding)' if s['enabled'] else 'off (free)'}"
           f"   moving: {'yes' if s['running'] else 'no'}")
     print(f"   direction  dir_inv = {int(s['dir_inv'])}")
-    print(f"   ADXL345    {'found' if s['adxl'] else 'NOT found'}")
 
 
 def print_config(t):
@@ -287,8 +292,9 @@ def print_config(t):
         print(f"   {k:<11}= {v:g}")
 
 
-def interactive_jog(t, prompt="jog mm> ", allow_free=False):
-    """Read lines: number = jog that many mm, Enter = done, f = free motor.
+def interactive_jog(t, prompt="jog mm [mm/s]> ", allow_free=False):
+    """Read lines: "distance [velocity]" = jog, Enter = done, f = free motor.
+    Without a velocity the jog_speed setting is used.
     Returns when the user presses Enter."""
     while True:
         t.drain()
@@ -300,15 +306,18 @@ def interactive_jog(t, prompt="jog mm> ", allow_free=False):
             print("   Motor is free: you can slide the carriage by hand.")
             continue
         try:
-            mm = float(line)
+            values = [float(v) for v in line.split()]
         except ValueError:
-            print("   Type a distance in mm (+ = right, - = left)"
-                  + (", 'f' to free the motor" if allow_free else "")
+            values = []
+        if len(values) not in (1, 2):
+            print("   Type a distance in mm (+ = right, - = left), optionally followed by a velocity"
+                  " in mm/s (e.g. -30 50)" + (", 'f' to free the motor" if allow_free else "")
                   + ", or press Enter when done.")
             continue
+        mm = values[0]
         try:
-            pos = t.jog(mm)
-            print(f"   moved {mm:+g} mm (x = {pos:.2f} mm)")
+            pos = t.jog(*values)
+            print(f"   moved {mm:+g} mm at {t.last_speed:g} mm/s (x = {pos:.2f} mm)")
         except TableError as e:
             print(f"   {e}")
 
@@ -366,7 +375,7 @@ def reference_and_start(t):
     print("(motor end), then back it off a little to leave a margin of about 10 mm,")
     print("so the plate is NOT touching the motor block or the motor-end stop.")
     print(f"This spot is taken as x = {ref:g} mm (carriage centre from the motor-end rail end).")
-    print("\n   Enter = carriage is in place   number = jog that many mm (+ right, - left)"
+    print("\n   Enter = carriage is in place   mm [mm/s] = jog (+ right, - left)"
           "   f = free the motor again")
 
     interactive_jog(t, prompt="in place? > ", allow_free=True)
@@ -397,6 +406,24 @@ def full_setup(t):
     print_status(t)
 
 
+def force_setref(t, mm=None):
+    """Declare the carriage's current spot as x = mm (default: ref_mm), skipping
+    Setup. The soft limits are only as right as this value."""
+    t.cmd("setref" if mm is None else f"setref {mm:g}")
+    print(f"   Reference forced: x = {t.status()['pos_mm']:.2f} mm. Motor enabled and holding.")
+
+
+def setref_menu(t):
+    ref = t.config()["ref_mm"]
+    line = input(f"   Rail position of the carriage NOW, mm (Enter = ref_mm {ref:g}): ").strip()
+    try:
+        mm = float(line) if line else None
+    except ValueError:
+        print("   Not a number, reference unchanged.")
+        return
+    force_setref(t, mm)
+
+
 def go_start(t):
     if not t.status()["referenced"]:
         print("   Not referenced yet: run Setup first.")
@@ -420,22 +447,10 @@ def sine_menu(t):
         run_log(t, sine=[float(v) for v in line])
 
 
-def adxl_check(t):
-    kv = parse_kv(t.cmd("adxl"))
-    print(f"   ax = {float(kv['ax']):+.3f} g   ay = {float(kv['ay']):+.3f} g   az = {float(kv['az']):+.3f} g"
-          f"   ({kv['n']} samples)")
-    print("   Flat and still: |a| = 1 g on the vertical axis. X must point along the rail.")
-
-
-def friction_mod():
-    import friction  # numpy: only needed here and for runs
-    return friction
-
-
 def raw_terminal(t):
-    print("Raw terminal: type firmware commands (ping, status, config, set k v, jog mm,")
-    print("move mm, start, setref, stop, abort, enable, disable, adxl, profile).")
-    print("Use the menu for run/sine (they stream binary data) and the load cell.")
+    print("Raw terminal: type firmware commands (ping, status, config, set k v, jog mm mm/s,")
+    print("move mm, start, setref, stop, abort, enable, disable, profile).")
+    print("Use the menu for run/sine (the CLI follows them to the end).")
     print("Empty line to leave.")
     while True:
         t.drain(0.05)
@@ -472,17 +487,17 @@ def config_menu(t):
 MENU = [
     ("1", "Setup (direction test -> left reference -> start position)", full_setup),
     ("2", "Direction test only", direction_test),
-    ("3", "Jog", lambda t: (print("   + = right, - = left (mm). Enter to go back."), interactive_jog(t))),
+    ("3", "Jog (distance, velocity)", lambda t: (
+        print("   distance [velocity]: mm (+ = right, - = left), mm/s. Enter to go back."),
+        interactive_jog(t))),
     ("4", "Go to start position", go_start),
     ("5", "Status", print_status),
     ("6", "Config", config_menu),
     ("7", "Motor off (free the carriage)", lambda t: (t.cmd("disable"), print("   Motor off."))),
     ("8", "Raw terminal", raw_terminal),
-    ("9", "Accelerometer check", adxl_check),
-    ("w", "Load cell reading (tare, calibrate)", lambda t: friction_mod().weight_menu(t)),
-    ("f", "Friction test + load log", lambda t: friction_mod().friction_menu(t)),
-    ("s", "Sine test + log", sine_menu),
-    ("r", "RUN El Centro + log", run_log),
+    ("9", "Force set reference (carriage is here, no setup steps)", setref_menu),
+    ("s", "Sine test + record", sine_menu),
+    ("r", "RUN El Centro + record", run_log),
 ]
 
 
@@ -523,7 +538,7 @@ def main():
     sub = ap.add_subparsers(dest="command")
     ap.add_argument("--live", action="store_true", help="open the live web view of the carriage position")
     ap.add_argument("--http-port", type=int, default=8765, help="port of the live web view (default 8765)")
-    for name in ("menu", "setup", "dirtest", "status", "config", "start", "off", "term", "adxl", "live"):
+    for name in ("menu", "setup", "dirtest", "status", "config", "start", "off", "term", "live"):
         sub.add_parser(name)
     p = sub.add_parser("run")
     p.add_argument("pct", type=float, nargs="?", default=100.0)
@@ -531,17 +546,11 @@ def main():
     p = sub.add_parser("sine")
     p.add_argument("values", type=float, nargs="+", metavar="F A [CYCLES]")
     p.add_argument("--yes", action="store_true")
-    p = sub.add_parser("weight", help="live load cell reading")
-    p.add_argument("--tare", action="store_true", help="zero the reading first (nothing on the cell)")
-    p.add_argument("--cal", type=float, metavar="GRAMS", help="calibrate with a known mass first")
-    p = sub.add_parser("friction", help="drag at constant speed and log the load")
-    p.add_argument("speed", type=float, help="mm/s")
-    p.add_argument("dist", type=float, help="mm, + = right")
-    p.add_argument("--mass-g", type=float, help="normal load in grams, to print mu_k")
-    p.add_argument("--yes", action="store_true")
     p = sub.add_parser("jog")
-    p.add_argument("mm", type=float)
-    p.add_argument("speed", type=float, nargs="?")
+    p.add_argument("mm", type=float, help="distance, + = right")
+    p.add_argument("speed", type=float, nargs="?", help="mm/s (default: jog_speed)")
+    p = sub.add_parser("setref", help="force the reference at the current carriage position")
+    p.add_argument("mm", type=float, nargs="?", help="rail position now (default: ref_mm)")
     p = sub.add_parser("set")
     p.add_argument("key")
     p.add_argument("value")
@@ -570,10 +579,8 @@ def main():
             "status": print_status, "config": print_config, "start": go_start,
             "off": lambda t: t.cmd("disable"), "term": raw_terminal,
             "jog": lambda t: print(f"   x = {t.jog(args.mm, args.speed):.2f} mm"),
+            "setref": lambda t: force_setref(t, args.mm),
             "set": lambda t: (t.cmd(f"set {args.key} {args.value}"), print_config(t)),
-            "adxl": adxl_check,
-            "weight": lambda t: friction_mod().weight(t, args.tare, args.cal),
-            "friction": lambda t: friction_mod().friction_test(t, args.speed, args.dist, args.mass_g, args.yes),
             "run": lambda t: run_log(t, pct=args.pct, yes=args.yes),
             "sine": lambda t: run_log(t, sine=args.values, yes=args.yes),
         }

@@ -50,8 +50,6 @@
 #include <FastAccelStepper.h>
 #include <StepperISR.h>  //* library constants (QUEUE_LEN, MIN_CMD_TICKS, ...)
 
-#include "accel_logger.h"
-#include "load_cell_stream.h"
 #include "motor.h"
 #include "settings.h"
 #include "trajectory_source.h"
@@ -71,9 +69,7 @@ class Playback {
   static constexpr float SINE_MAX_SPEED_MM_S = 700.0f;
   static constexpr float SINE_MAX_ACCEL_MM_S2 = 8000.0f;
 
-  Playback(Motor &motor, const Settings &settings, AccelLogger &logger,
-           LoadCellStream &loadCell)
-      : motor_(motor), settings_(settings), logger_(logger), loadCell_(loadCell) {}
+  Playback(Motor &motor, const Settings &settings) : motor_(motor), settings_(settings) {}
 
   //* Start the background task that feeds the step queue (call once in setup).
   void begin();
@@ -98,8 +94,8 @@ class Playback {
   //* micros() at the moment the step queue was started.
   uint32_t startTimeUs() const { return startTimeUs_; }
 
-  //* Call from loop(): once the playback is Finished, stop the logger and
-  //* print "EVT run_end reason=... ms=... pos_mm=... underruns=... ...".
+  //* Call from loop(): once the playback is Finished, print
+  //* "EVT run_end reason=... ms=... pos_mm=... underruns=...".
   void pollForEnd();
 
   //* Entry point for the FreeRTOS task; self = the Playback object. Public
@@ -130,8 +126,6 @@ class Playback {
 
   Motor &motor_;
   const Settings &settings_;
-  AccelLogger &logger_;
-  LoadCellStream &loadCell_;
   TrajectorySource source_;
 
   //* ---- Shared between loop() and the task ("volatile", see above) --------

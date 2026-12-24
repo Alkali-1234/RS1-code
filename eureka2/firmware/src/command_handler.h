@@ -5,8 +5,6 @@
 //*   Every command gets exactly ONE reply line, starting with "OK" or "ERR".
 //*   Other lines may arrive at any time:
 //*     EVT ...   something happened by itself (a move finished, a run ended)
-//*     LOAD ...  a load-cell reading (only while "hx 1" is on)
-//*     binary    accelerometer frames during a run (see accel_logger.h)
 //*   The laptop side is cli/shake.py; README.md has the full command table.
 //*
 //* COMMANDS
@@ -22,8 +20,6 @@
 //*   setref [rail_mm]         "the carriage is now at rail_mm" (default ref_mm)
 //*   run [percent]            play the earthquake, optionally scaled down
 //*   sine <f_hz> <amp_mm> [cycles]   play a sine test
-//*   adxl                     one averaged accelerometer reading (in g)
-//*   hx <1|0>                 load-cell stream on / off
 //*   stop                     slow down and stop (a run ends with reason=stop)
 //*   abort                    stop AT ONCE and switch the motor current off
 //*
@@ -39,18 +35,14 @@
 #pragma once
 #include <Arduino.h>
 
-#include "accel_logger.h"
-#include "load_cell_stream.h"
 #include "motor.h"
 #include "playback.h"
 #include "settings.h"
 
 class CommandHandler {
  public:
-  CommandHandler(Settings &settings, Motor &motor, Playback &playback,
-                 AccelLogger &logger, LoadCellStream &loadCell)
-      : settings_(settings), motor_(motor), playback_(playback),
-        logger_(logger), loadCell_(loadCell) {}
+  CommandHandler(Settings &settings, Motor &motor, Playback &playback)
+      : settings_(settings), motor_(motor), playback_(playback) {}
 
   //* Call from loop(): collects incoming characters and runs each command
   //* as soon as its line is complete (ended by '\n'; '\r' is ignored).
@@ -72,8 +64,6 @@ class CommandHandler {
   void cmdSetRef(const char *positionText);
   void cmdRun(const char *percentText);
   void cmdSine(const char *frequencyText, const char *amplitudeText, const char *cyclesText);
-  void cmdAdxl();
-  void cmdHx(const char *onText);
   void cmdStop();
   void cmdAbort();
 
@@ -113,8 +103,6 @@ class CommandHandler {
   Settings &settings_;
   Motor &motor_;
   Playback &playback_;
-  AccelLogger &logger_;
-  LoadCellStream &loadCell_;
 
   //* The line being received (commands are short; longer lines are cut).
   char lineBuffer_[128];

@@ -22,8 +22,8 @@ constexpr uint32_t MAX_STEPS_PER_SEGMENT = 40;
 constexpr float DECEL_STEPS_PER_MS2 =
     Playback::STOP_DECEL_MM_S2 * Mechanics::MICROSTEPS_PER_MM * 1e-6f;
 
-//* FreeRTOS task settings: core 0 (loop() is on core 1), priority 5, above
-//* the accelerometer task (3), because late steps are worse than late data.
+//* FreeRTOS task settings: core 0 (loop() is on core 1), priority 5, high
+//* enough that nothing else on that core delays the steps.
 constexpr uint32_t TASK_STACK_BYTES = 4096;
 constexpr int TASK_PRIORITY = 5;
 constexpr int TASK_CORE = 0;
@@ -61,10 +61,6 @@ bool Playback::start() {
   tickCarry_ = 0;
   decelerating_ = false;
 
-  //* The load-cell lines would compete with the accelerometer frames for the
-  //* serial link, so the stream is switched off for the run.
-  loadCell_.setStreaming(false);
-
   motor_.setEnabled(true);
   motor_.clearStaleForceStop();
 
@@ -77,15 +73,9 @@ bool Playback::start() {
     return false;
   }
 
-  //* Start the motor and the accelerometer log at the same instant. The bus
-  //* lock keeps the logger task from reading the sensor in between.
-  logger_.lockBus();
-  logger_.clearSensorFifo();
   uint32_t t0 = micros();
   motor_.stepper().addQueueEntry(NULL, true);  //* no new entry, just "go"
   startTimeUs_ = t0;
-  logger_.startLogging(t0, startSteps_);
-  logger_.unlockBus();
 
   //* A very short source may already have ended during the pre-fill, which
   //* left the state at Draining; otherwise the task takes over now.
@@ -95,15 +85,10 @@ bool Playback::start() {
 
 void Playback::pollForEnd() {
   if (state_ != State::Finished) return;
-  logger_.stopLogging();
   if (endReason_ == EndReason::Fault) motor_.setEnabled(false);
-  Serial.printf(
-      "EVT run_end reason=%s ms=%lu pos_mm=%.3f underruns=%lu samples=%lu "
-      "overruns=%lu dropped=%lu\n",
-      END_REASON_NAMES[(int)endReason_], (unsigned long)source_.segmentsRead(),
-      motor_.positionMm(), (unsigned long)underruns_,
-      (unsigned long)logger_.samplesRecorded(), (unsigned long)logger_.fifoOverruns(),
-      (unsigned long)logger_.batchesDropped());
+  Serial.printf("EVT run_end reason=%s ms=%lu pos_mm=%.3f underruns=%lu\n",
+                END_REASON_NAMES[(int)endReason_], (unsigned long)source_.segmentsRead(),
+                motor_.positionMm(), (unsigned long)underruns_);
   state_ = State::Idle;
 }
 

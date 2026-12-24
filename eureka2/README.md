@@ -4,12 +4,14 @@
 ../eureka/data/elcentro_NS.csv input record (t s, a g; dt 0.02 s), shared with eureka/
 tools/prep_motion.py          record -> firmware/src/motion_profile.h + data/motion_1khz.csv
 firmware/                     ESP32 firmware (PlatformIO)
-cli/shake.py                  setup / jog / menu;  cli/log_run.py  run + accelerometer log
-cli/friction.py               load cell reading and friction test (run from shake.py)
+cli/shake.py                  setup / jog / menu;  cli/log_run.py  run + run record
 tools/analyze_run.py          measured vs command, FPS prediction, camera comparison
 tools/track_slider.py         OpenCV slider tracking from a phone video
-runs/                         logged runs (created by log_run.py)
+runs/                         run records (created by log_run.py)
 ```
+
+The accelerometer (ADXL345) and the load cell (HX711) are not part of the shake table firmware or CLI;
+they are handled separately. The load cell has its own controller, in `../friction_test/`.
 
 ## Python environment (laptop)
 
@@ -46,7 +48,7 @@ c++ -std=c++17 -O2 -I mock -I ../../src test_playback.cpp ../../src/*.cpp -o /tm
 ```
 
 Source layout: `main.cpp` lists the files and what runs on which core; each header starts with an
-explanation (`motor.h`, `playback.h`, `accel_logger.h`, `command_handler.h`, ...).
+explanation (`motor.h`, `playback.h`, `command_handler.h`, ...).
 
 ## 3. Setup (every power-up / after an E-stop)
 
@@ -56,7 +58,7 @@ python shake.py            # menu; or: python shake.py setup
 ```
 
 `python shake.py --help` lists the one-shot commands (`status`, `jog 10`, `set start_mm 393`, `term`,
-`adxl`, `weight`, `friction 20 150`, `run 25`, `sine 1 10 5`, `live`, ...).
+`run 25`, `sine 1 10 5`, `live`, ...).
 
 ### Setup flow (menu option 1)
 
@@ -64,7 +66,7 @@ python shake.py            # menu; or: python shake.py setup
    and you say whether it went left or right. If left, `dir_inv` is flipped and saved in the
    ESP32's flash; a second +20 mm move confirms it now goes RIGHT (motor is always on the LEFT).
 2. **Left reference** — motor off, you slide the carriage to the far left and back it off
-   ≈ 10 mm (not touching the motor block). You can also type small jogs (`-3`, `2`) or `f`
+   ≈ 10 mm (not touching the motor block). You can also type small jogs (`-3`, `2`, or `-3 5` with a velocity) or `f`
    to free the motor again. Enter = this spot is `ref_mm` (default 110 mm rail coordinate).
 3. **Move to start** — after you confirm, it moves right to `start_mm` (default 393 mm) at
    `move_speed` (50 mm/s) and holds there.
@@ -76,10 +78,20 @@ CLI or the E-stop stops a move.
 The reference is lost whenever the motor is disabled, the E-stop is
 pressed (firmware can't detect this one: re-run setup), or the ESP32 restarts.
 
+**Force the reference** (menu option 9, or `python shake.py setref [MM]`): declares that the carriage is
+at x = `MM` (default `ref_mm`) right now, with no direction test or motion, and powers the motor. A wrong
+value shifts the soft limits by the same amount.
+
+### Jog (menu option 3)
+
+Type `distance [velocity]`: distance in mm (+ = right, - = left), velocity in mm/s. `-30 50` moves 30 mm
+left at 50 mm/s. Without a velocity the `jog_speed` setting is used. The firmware limits the velocity to
+0.5–150 mm/s, and to 20 mm/s (±100 mm) before the reference is set; the CLI prints the velocity used.
+One-shot form: `python shake.py jog -30 50`.
+
 ## 4. Runs
 
-Menu `9` = accelerometer check (flat and still: ≈ +1 g on the vertical axis; X must lie along the rail —
-its sign doesn't matter, the analysis fixes it). Menu `s` = sine test, `r` = El Centro. Or directly:
+Menu `s` = sine test, `r` = El Centro. Or directly:
 
 ```sh
 python log_run.py --sine 0.5 10 5     # low-amplitude sine first, with the deck on
@@ -100,21 +112,20 @@ the displacement from the start position as a big number, a to-scale side view o
 the deck moving between the soft limits, and displacement vs time with the commanded motion dashed behind
 it. It works offline (no internet needed at the venue). The page lives only as long as the CLI: keep the
 program running. Positions come from the firmware's step counter (the commanded = executed position, not a
-measurement). During a run they come from the accelerometer frames at 250 Hz. Without the ADXL345, and
-during jogs/moves, the CLI polls `status` about every 30–50 ms instead. No firmware change is needed.
+measurement). The CLI polls `status` about every 30–50 ms. No firmware change is needed.
 
 Without the ESP32 (rehearsing, or if the table fails on the day):
 
 ```sh
 python shake.py view                  # commanded El Centro at 100 %, in real time ("Preview (no table)")
 python shake.py view --pct 50         # or --sine 1.5 70 5
-python shake.py view runs/<run>.csv   # replay a logged run ("Replay (recorded)"), command dashed behind it
+python shake.py view runs/<run>.csv   # replay a recorded CSV ("Replay (recorded)"), command dashed behind it
 python shake.py view --loop ...       # repeat until Ctrl+C
 ```
 
 The page says "Preview" or "Replay" so it can't be mistaken for the live table. The rail drawing uses the
-firmware's default config (start 393 mm, soft limits 105–560 mm; `--start-mm` changes the start). Only runs
-logged with the ADXL345 have a CSV to replay. The commanded overlay is left out if the run used another
+firmware's default config (start 393 mm, soft limits 105–560 mm; `--start-mm` changes the start). The table CLI
+doesn't write CSVs; replaying needs one with the columns `t_s,ax_g,ay_g,az_g,seg,pos_mm` from elsewhere. The commanded overlay is left out if the run used another
 profile than `data/motion_1khz.csv`.
 
 At the bottom of the page, the **high-pass filter panel** (`cli/filter_lab.py`, needs scipy) has a cutoff
@@ -132,40 +143,13 @@ limits, the profile CRC on the ESP32 matches `data/motion_1khz.csv`. **Ctrl+C on
 (6 m/s², ≈ 25 mm from full speed; the reference is kept), **twice = abort** (motor off, reference lost).
 The E-stop is always the last resort; after it, re-run setup.
 
-Each run writes `runs/<stamp>_<name>.csv` (`t_s, ax_g, ay_g, az_g, seg, pos_mm`; `t_s` is profile time,
-`pos_mm` the executed position relative to start from the step counter) and a `.json` with the firmware's
-end-of-run counters (`underruns`, `overruns`, `dropped` should all be 0).
+Each run writes `runs/<stamp>_<name>.json`: the command, the firmware's replies and end-of-run counters
+(`underruns` should be 0) and the profile CRC.
 
-## 5. Load cell and friction test (HX711)
+## 5. Analysis
 
-Wiring: HX711 **VCC ← ESP32 3V3** (not 5 V: DT drives an ESP32 input), GND, **DT → GPIO32, SCK ← GPIO33**.
-Keep the load cell wires away from the motor wires. Most modules run at 10 samples/s. Tying RATE high gives
-80, and the CLI measures whichever it gets.
-
-```sh
-python shake.py weight                # live reading until Ctrl+C: grams, N, raw counts, noise, SPS
-python shake.py weight --cal 500      # first time: empty reading, then a known 500 g mass (saved on the ESP32)
-python shake.py weight --tare         # zero it again (hx_offset, saved on the ESP32)
-python shake.py friction 20 150       # drag at 20 mm/s over 150 mm (+ = right, - = left), log the load
-python shake.py friction 20 150 --mass-g 1200    # also prints mu_k = load / normal load
-```
-
-Menu: `w` = reading, `f` = friction test. The test needs a reference (`setup`) and a calibration. It starts
-from wherever the table is, so jog it there first; the drag must end inside the soft limits. The table
-stays at the end of the drag.
-
-The drag is an ordinary `jog`: constant speed between two ramps at `accel` (default 300 mm/s²), 150 mm/s at
-most. The log covers 1.5 s at rest, the drag and 1.5 s at rest, in `runs/<stamp>_friction_<V>mms_<D>mm.csv`
-(`t_s, raw, load_g, pos_mm`) plus a `.json`. The result averages only the constant-speed samples, skipping
-the first 4 after the ramp (the HX711 needs 4 conversions to settle: 400 ms at 10 SPS, 50 ms at 80 SPS). So
-at 10 SPS a drag needs about 1 s at constant speed. Ctrl+C once = decelerated stop, twice = abort; the log
-is kept, without the average.
-
-The load equals the friction force only on a flat surface. In the dish, gravity adds about `m·x/R` (10 % of
-the weight at 100 mm off-centre, as large as μk itself), so drag symmetrically about the centre or use
-`pos_mm` to fit it out.
-
-## 6. Analysis
+These tools need a run CSV (`t_s,ax_g,ay_g,az_g,seg,pos_mm`) with the measured deck acceleration, which
+the table CLI no longer writes.
 
 ```sh
 python tools/analyze_run.py runs/<run>.csv
@@ -193,35 +177,18 @@ gives the video→run time offset and the px/mm scale (check: correlation ≥ 0.
 | Command | Reply |
 |---|---|
 | `ping` | `OK pong fw=…` |
-| `status` | `OK en= ref= run= play= pos_mm= dir_inv= adxl=` |
-| `config` / `set <key> <val>` | `OK dir_inv= ref_mm= start_mm= min_mm= max_mm= jog_speed= move_speed= accel= hx_offset= hx_scale=` |
-| `jog <mm> [speed]` | `OK …` then `EVT done pos_mm=…` (unreferenced: ±100 mm, ≤ 20 mm/s) |
+| `status` | `OK en= ref= run= play= pos_mm= dir_inv=` |
+| `config` / `set <key> <val>` | `OK dir_inv= ref_mm= start_mm= min_mm= max_mm= jog_speed= move_speed= accel=` |
+| `jog <mm> [speed]` | `OK target_mm= speed=` then `EVT done pos_mm=…` (unreferenced: ±100 mm, ≤ 20 mm/s) |
 | `move <rail_mm> [speed]`, `start [speed]` | same; needs a reference, checks `min_mm`/`max_mm` |
 | `setref [rail_mm]` | sets current spot to `ref_mm` (or the given value), enables the motor |
-| `run [pct]` | El Centro at pct % (default 100). Needs reference, at `start_mm`, motion inside the soft limits. `OK run src= pct= n_ms= crc= lo_mm= hi_mm= adxl= adxl_hz=` |
+| `run [pct]` | El Centro at pct % (default 100). Needs reference, at `start_mm`, motion inside the soft limits. `OK run src= pct= n_ms= crc= lo_mm= hi_mm=` |
 | `sine <f_hz> <amp_mm> [cycles]` | sine about `start_mm`, smooth 2-cycle envelope, 1 s still before/after; ≤ 700 mm/s, ≤ 8000 mm/s². `OK sine f= amp_mm= cycles= n_ms= …` |
 | `profile` | `OK name= n_ms= crc= min_mm= max_mm=` (flashed profile, unscaled) |
-| `adxl` | `OK devid=0xe5 n= ax= ay= az=` (mean of ~32 samples, g) |
-| `hx <1\|0>` | `OK hx=`. Starts/stops the `LOAD` lines (refused during a run; a run ends the stream) |
 | `enable`, `disable`, `stop` (decelerate), `abort` (instant, motor off) | `OK` |
 
-Async lines: `EVT ready fw= adxl=`, `EVT done`, `EVT abort reason=…` (`abort` stops instantly and sets EN
-high), `EVT run_end reason=done|stop|limit|abort|fault ms= pos_mm= underruns= samples= overruns= dropped=`,
-and with the stream on one `LOAD t_us= raw= pos_mm=` per HX711 conversion (`t_us` from `hx 1`, `raw` signed
-24-bit counts; the firmware doesn't use `hx_offset`/`hx_scale`, it only stores them for the CLI).
-
-During `run`/`sine` the accelerometer data comes as binary frames between the text lines (text lines
-never contain 0xA5):
-
-```
-A5 5A | type u8 | len u16 | payload[len] | xor8(payload)            little endian
-type 1 (ACC): t_us u32 | pos_usteps i32 | seq u16 | n u8 | flags u8 | n × (x, y, z) i16
-```
-
-`t_us` = `micros()` since playback start, read just before draining the ADXL345 FIFO (1600 Hz, ±4 g full
-resolution, 3.9 mg/LSB, polled every 4 ms); `pos_usteps` = executed position relative to start at that
-moment; `flags` bit 0 = FIFO overrun. `log_run.py` fits the sample period per gap-free stretch and
-places samples on the lower envelope of the read times (≈ 0.6 ms accuracy).
+Async lines: `EVT ready fw=`, `EVT done`, `EVT abort reason=…` (`abort` stops instantly and sets EN
+high), `EVT run_end reason=done|stop|limit|abort|fault ms= pos_mm= underruns=`.
 
 ### Playback internals
 

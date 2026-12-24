@@ -18,8 +18,6 @@ void Settings::load() {
   jogSpeedMmS = prefs.getFloat("jog_speed", DEFAULT_JOG_SPEED_MM_S);
   moveSpeedMmS = prefs.getFloat("move_speed", DEFAULT_MOVE_SPEED_MM_S);
   accelMmS2 = prefs.getFloat("accel", DEFAULT_ACCEL_MM_S2);
-  loadCellOffset = prefs.getFloat("hx_offset", DEFAULT_LOADCELL_OFFSET);
-  loadCellScale = prefs.getFloat("hx_scale", DEFAULT_LOADCELL_SCALE);
   prefs.end();
 }
 
@@ -34,8 +32,6 @@ void Settings::save() {
   prefs.putFloat("jog_speed", jogSpeedMmS);
   prefs.putFloat("move_speed", moveSpeedMmS);
   prefs.putFloat("accel", accelMmS2);
-  prefs.putFloat("hx_offset", loadCellOffset);
-  prefs.putFloat("hx_scale", loadCellScale);
   prefs.end();
 }
 
@@ -43,7 +39,7 @@ void Settings::printAsReply() const {
   //* The laptop CLI parses this line by its key=value names: keep them stable.
   Serial.printf(
       "OK dir_inv=%d ref_mm=%.2f start_mm=%.2f min_mm=%.2f max_mm=%.2f "
-      "jog_speed=%.2f move_speed=%.2f accel=%.2f hx_offset=%.1f hx_scale=%.3f\n",
+      "jog_speed=%.2f move_speed=%.2f accel=%.2f\n",
       directionInverted, refMm, startMm, minMm, maxMm, jogSpeedMmS, moveSpeedMmS,
-      accelMmS2, loadCellOffset, loadCellScale);
+      accelMmS2);
 }

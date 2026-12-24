@@ -9,7 +9,7 @@
 //*
 //* Checks: executed position vs. the profile every ms, DIR setup before each
 //* step, no queue underruns, return to start, and the stop / abort / sine /
-//* error paths. Also the HX711 bit-bang and the LOAD stream.
+//* error paths.
 
 #include "board_config.h"
 #include "motion_profile.h"
@@ -28,39 +28,15 @@ extern Playback playback;
 #include <stdexcept>
 
 HardwareSerial Serial;
-SPIClass SPI;
 StepperQueue fas_queue[1];
 FastAccelStepper theStepper;
 uint64_t sim::ticks = 0;
 bool enPinHigh = true;
 
-//* Fake HX711: DT low = conversion ready; SCK rising clocks out 24 bits MSB
-//* first, the 25th pulse leaves DT high until the next conversion.
-struct FakeHx {
-  int32_t value = 0;
-  bool converted = false;  //* a conversion is waiting
-  int pulses = 0, pulsesDone = 0;
-  bool sck = false;
-  bool dt() const {
-    if (!pulses) return !converted;
-    return pulses <= 24 ? (value >> (24 - pulses)) & 1 : true;
-  }
-  void clock(bool level) {
-    if (level && !sck && (converted || pulses)) pulses++;
-    if (!level && sck && pulses == 25) {
-      pulses = 0;
-      converted = false;
-      pulsesDone += 25;
-    }
-    sck = level;
-  }
-} fakeHx;
-
 void digitalWrite(uint8_t pin, uint8_t v) {
   if (pin == Pins::MOTOR_ENABLE) enPinHigh = v;
-  if (pin == Pins::LOADCELL_SCK) fakeHx.clock(v);
 }
-int digitalRead(uint8_t pin) { return pin == Pins::LOADCELL_DT ? fakeHx.dt() : HIGH; }
+int digitalRead(uint8_t) { return HIGH; }
 FastAccelStepper *FastAccelStepperEngine::stepperConnectToPin(uint8_t) { return &theStepper; }
 
 //* ---- simulated step queue ------------------------------------------------------
@@ -159,7 +135,6 @@ std::string play(const std::string &c) {
     Playback::taskEntry(&playback);  //* returns via ExitLoop once the firmware is idle again
   } catch (ExitLoop &) {
   }
-  //* the ADXL is absent on the host, so the output is text only
   size_t p = Serial.out.find("EVT run_end");
   std::string end = p == std::string::npos ? "" : Serial.out.substr(p, Serial.out.find('\n', p) - p);
   printf("  < %s\n", end.c_str());
@@ -299,39 +274,6 @@ int main() {
   CHECK(kv(end, "reason") == "abort", "%s", end.c_str());
   CHECK(enPinHigh, "EN must be high (motor off) after abort");
   CHECK(cmd("status").find("ref=0") != std::string::npos, "abort drops the reference");
-
-  printf("\n[HX711 stream]\n");
-  sim::ticks += 100 * Playback::SEGMENT_TICKS;  //* the queue left by the abort drains
-  theStepper.advanceTo(sim::ticks);
-  CHECK(cmd("hx").rfind("ERR usage", 0) == 0, "hx needs an argument");
-  CHECK(cmd("hx 1") == "OK hx=1", "%s", Serial.out.c_str());
-  CHECK(cmd("") == "", "no conversion ready: no LOAD line, got %s", Serial.out.c_str());
-  for (int32_t v : {0, 1, -1, 123456, -123456, 8388607, -8388608}) {
-    fakeHx.value = v;
-    fakeHx.converted = true;
-    std::string r = cmd("");
-    printf("  %s\n", r.c_str());
-    CHECK(r.rfind("LOAD ", 0) == 0 && kv(r, "raw") == std::to_string(v), "raw %d: %s", v, r.c_str());
-    CHECK(!fakeHx.converted && !fakeHx.sck, "read must end with SCK low and DT released");
-  }
-  CHECK(fakeHx.pulsesDone == 7 * 25, "%d SCK pulses", fakeHx.pulsesDone);
-  CHECK(cmd("hx 0") == "OK hx=0", "%s", Serial.out.c_str());
-  fakeHx.converted = true;
-  CHECK(cmd("") == "", "stream off: no LOAD line, got %s", Serial.out.c_str());
-  CHECK(fakeHx.converted, "stream off: conversion left unread");
-  cmd("set hx_offset -1234.5");
-  CHECK(cmd("set hx_scale 412.25").find("hx_offset=-1234.5 hx_scale=412.250") != std::string::npos,
-        "%s", Serial.out.c_str());
-
-  printf("\n[a run ends the stream]\n");
-  cmd("setref 393");
-  cmd("hx 1");
-  schedule = {{500, "hx 1"}, {1000, "abort"}};
-  end = play("run");
-  schedule.clear();
-  CHECK(kv(end, "reason") == "abort", "%s", end.c_str());
-  CHECK(Serial.out.find("ERR busy") != std::string::npos, "hx 1 refused during a run: %s", Serial.out.c_str());
-  CHECK(Serial.out.find("LOAD") == std::string::npos, "no LOAD lines during a run");
 
   printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL OK", failures, failures == 1 ? "" : "s");
   return failures ? 1 : 0;

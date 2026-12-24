@@ -2,6 +2,10 @@
 
 Handoff from a claude.ai planning session (18–22 Oct 2026). Read this first.
 
+**23 Dec 2026, firmware 0.4.0:** the ADXL345 and HX711 code was removed from the table firmware and CLI;
+both are handled separately (HX711: `../friction_test/`, its own controller). Jog takes distance and
+velocity. Mentions of the accelerometer, `hx`, load logging and run CSVs below are history.
+
 ## Goal and deadline
 
 - **Deadline: 23 Oct 2026.** Competition: EUREKA! ITB 2026 (physics). Team of three (A, K, K).

@@ -45,8 +45,6 @@ void CommandHandler::handleLine(char *line) {
   else if (!strcmp(command, "setref")) cmdSetRef(arg1);
   else if (!strcmp(command, "run")) cmdRun(arg1);
   else if (!strcmp(command, "sine")) cmdSine(arg1, arg2, arg3);
-  else if (!strcmp(command, "adxl")) cmdAdxl();
-  else if (!strcmp(command, "hx")) cmdHx(arg1);
   else if (!strcmp(command, "stop")) cmdStop();
   else if (!strcmp(command, "abort")) cmdAbort();
   else Serial.printf("ERR unknown command '%s'\n", command);
@@ -57,12 +55,12 @@ void CommandHandler::handleLine(char *line) {
 //* ============================================================================
 
 //* status -> OK en=<motor on> ref=<referenced> run=<busy> play=<playback active>
-//*           pos_mm=<position> dir_inv=<setting> adxl=<sensor found>
+//*           pos_mm=<position> dir_inv=<setting>
 void CommandHandler::cmdStatus() {
-  Serial.printf("OK en=%d ref=%d run=%d play=%d pos_mm=%.3f dir_inv=%d adxl=%d\n",
+  Serial.printf("OK en=%d ref=%d run=%d play=%d pos_mm=%.3f dir_inv=%d\n",
                 motor_.isEnabled(), motor_.isReferenced(), isBusy(),
                 playback_.isActive(), motor_.positionMm(),
-                settings_.directionInverted, logger_.isSensorOk());
+                settings_.directionInverted);
 }
 
 //* profile -> OK name=... n_ms=<length> crc=<checksum> min_mm=... max_mm=...
@@ -116,10 +114,6 @@ void CommandHandler::cmdSet(const char *key, const char *valueText) {
     settings_.moveSpeedMmS = value;
   } else if (!strcmp(key, "accel") && value > 0 && value <= MoveLimits::MAX_ACCEL_MM_S2) {
     settings_.accelMmS2 = value;
-  } else if (!strcmp(key, "hx_offset")) {
-    settings_.loadCellOffset = value;
-  } else if (!strcmp(key, "hx_scale")) {
-    settings_.loadCellScale = value;
   } else {
     //* Also reached for a known key with a value out of range (e.g. jog_speed 0).
     Serial.println("ERR unknown key or value out of range");
@@ -268,12 +262,10 @@ void CommandHandler::cmdRun(const char *percentText) {
     Serial.println("ERR could not queue the first segments");
     return;
   }
-  Serial.printf(
-      "OK run src=%s pct=%.1f n_ms=%lu crc=%08lx lo_mm=%.2f hi_mm=%.2f adxl=%d adxl_hz=%u\n",
-      TrajectorySource::profileName(), percent,
-      (unsigned long)TrajectorySource::profileSegmentCount(),
-      (unsigned long)TrajectorySource::profileCrc32(), lowestMm, highestMm,
-      logger_.isSensorOk(), (unsigned)AccelLogger::SENSOR_RATE_HZ);
+  Serial.printf("OK run src=%s pct=%.1f n_ms=%lu crc=%08lx lo_mm=%.2f hi_mm=%.2f\n",
+                TrajectorySource::profileName(), percent,
+                (unsigned long)TrajectorySource::profileSegmentCount(),
+                (unsigned long)TrajectorySource::profileCrc32(), lowestMm, highestMm);
 }
 
 //* sine <f_hz> <amp_mm> [cycles]: a sine of amplitude amp_mm (so +-amp_mm
@@ -311,9 +303,8 @@ void CommandHandler::cmdSine(const char *frequencyText, const char *amplitudeTex
     Serial.println("ERR could not queue the first segments");
     return;
   }
-  Serial.printf("OK sine f=%.3f amp_mm=%.2f cycles=%.1f n_ms=%lu adxl=%d adxl_hz=%u\n",
-                frequencyHz, amplitudeMm, cycles, (unsigned long)source.segmentCount(),
-                logger_.isSensorOk(), (unsigned)AccelLogger::SENSOR_RATE_HZ);
+  Serial.printf("OK sine f=%.3f amp_mm=%.2f cycles=%.1f n_ms=%lu\n", frequencyHz,
+                amplitudeMm, cycles, (unsigned long)source.segmentCount());
 }
 
 //* stop: slow down and stop. A ramp move still ends with "EVT done", a
@@ -329,47 +320,6 @@ void CommandHandler::cmdStop() {
 void CommandHandler::cmdAbort() {
   abortMotion("command");
   Serial.println("OK");
-}
-
-//* ============================================================================
-//* Sensors
-//* ============================================================================
-
-//* adxl -> OK devid=0xe5 n=<samples> ax=<g> ay=<g> az=<g>
-//* Lying flat and still, the deck should read about ax=0 ay=0 az=+1.
-void CommandHandler::cmdAdxl() {
-  float averageG[3];
-  uint8_t sampleCount = 0;
-  switch (logger_.readAverage(averageG, sampleCount)) {
-    case AccelLogger::ReadResult::BusyLogging:
-      Serial.println("ERR busy (logging)");
-      break;
-    case AccelLogger::ReadResult::SensorNotFound:
-      Serial.printf("ERR ADXL345 not found (devid=0x%02x, expected 0xe5)\n",
-                    logger_.sensorDeviceId());
-      break;
-    case AccelLogger::ReadResult::Ok:
-      Serial.printf("OK devid=0x%02x n=%u ax=%.4f ay=%.4f az=%.4f\n",
-                    logger_.sensorDeviceId(), sampleCount, averageG[0], averageG[1],
-                    averageG[2]);
-      break;
-  }
-}
-
-//* hx <1|0>: load-cell stream on / off (see load_cell_stream.h). Refused
-//* during a playback, which needs the serial link for accelerometer data.
-void CommandHandler::cmdHx(const char *onText) {
-  float on;
-  if (!parseFloat(onText, on)) {
-    Serial.println("ERR usage: hx <1|0>");
-    return;
-  }
-  if (on != 0 && playback_.isActive()) {
-    Serial.println("ERR busy");
-    return;
-  }
-  loadCell_.setStreaming(on != 0);
-  Serial.printf("OK hx=%d\n", loadCell_.isStreaming());
 }
 
 //* ============================================================================

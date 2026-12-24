@@ -25,8 +25,6 @@ class Settings {
   static constexpr float DEFAULT_JOG_SPEED_MM_S = 20.0f;
   static constexpr float DEFAULT_MOVE_SPEED_MM_S = 50.0f;
   static constexpr float DEFAULT_ACCEL_MM_S2 = 300.0f;
-  static constexpr float DEFAULT_LOADCELL_OFFSET = 0.0f;
-  static constexpr float DEFAULT_LOADCELL_SCALE = 0.0f;
 
   //* ---- The settings themselves (key in NVS / in the "set" command) ---------
 
@@ -54,12 +52,6 @@ class Settings {
   float moveSpeedMmS = DEFAULT_MOVE_SPEED_MM_S;
   //* "accel": acceleration used by jog / move / start (mm/s^2).
   float accelMmS2 = DEFAULT_ACCEL_MM_S2;
-
-  //* "hx_offset" / "hx_scale": load-cell calibration. The firmware only stores
-  //* them; the laptop CLI reads them back and converts raw readings to grams:
-  //*   grams = (raw - hx_offset) / hx_scale       (hx_scale 0 = not calibrated)
-  float loadCellOffset = DEFAULT_LOADCELL_OFFSET;
-  float loadCellScale = DEFAULT_LOADCELL_SCALE;
 
   //* ---- Methods ---------------------------------------------------------------
 
